@@ -18,7 +18,7 @@ FADERS = {"Position", "FM Amount", "Spread", "Level", "Mix", "Drive"}
 COLORS = {
     "D": ("plywood", "#564736", "#cfc1a7", "#1b322c", "#bdceac"),
     "E": ("fine-grained-wood", "#201a17", "#6e5742", "#303731", "#dac2a0"),
-    "F": ("plywood", "#233441", "#7793a0", "#243d52", "#bce2dc"),
+    "F": ("fine-grained-wood", "#3d2a20", "#987859", "#243d52", "#bce2dc"),
 }
 
 
@@ -54,31 +54,34 @@ def handwriting(size):
 
 
 def tape(p, label, cx, cy, width, height, size, angle=0, *, pen=False, paper="#e7dfcb", ink="#252b24"):
-    """A torn paper ticket held by two glossy strips with visible ends."""
-    margin = 17
+    """Fix a torn paper ticket by its blank ends, outside the printed area."""
+    margin, tape_inset, gap = 15, 11, 4
     w, h = width + margin * 2, height + 12
     ticket = Panel((w, h))
     cut = Random(label)
-    top = [(x, 5 + cut.randrange(4)) for x in range(margin, w - margin + 1, 6)]
-    bottom = [(x, h - 5 - cut.randrange(4)) for x in range(w - margin, margin - 1, -6)]
+    edges = [*range(margin, w - margin, 6), w - margin]
+    top = [(x, 5 + cut.randrange(4)) for x in edges]
+    bottom = [(x, h - 5 - cut.randrange(4)) for x in reversed(edges)]
     corners = top + bottom
     ticket.draw.polygon([pixels(xy) for xy in corners], fill=paper)
     ticket.line(top, "#f7efdc")
     ticket.line(bottom, "#a69b82")
-    if pen:
-        ticket.draw.text(pixels((w / 2, h / 2 - 1)), label, font=handwriting(size), fill=ink, anchor="mm")
-    else:
-        ticket.text(label, w / 2, h / 2 - 1, size, ink, "Bold", "mm")
-
     clear = Panel((w, h))
     for edge, sign in ((margin, 1), (w - margin, -1)):
-        strip = [(edge - sign * 14, 3), (edge + sign * 16, 1),
-                 (edge + sign * 22, h - 4), (edge - sign * 8, h - 2)]
+        strip = [(edge - sign * 12, 3), (edge + sign * 7, 1),
+                 (edge + sign * tape_inset, h - 4), (edge - sign * 8, h - 2)]
         clear.draw.polygon([pixels(xy) for xy in strip], fill=(250, 245, 214, 83))
         clear.line([strip[0], strip[1], strip[2]], (255, 255, 239, 160))
         clear.line([strip[3], strip[0]], (103, 91, 75, 130))
         clear.line([(edge - sign * 2, 7), (edge + sign * 4, h - 6)], (255, 255, 244, 105))
     ticket.image.alpha_composite(clear.image)
+    clearance = (width / 2 - tape_inset - gap) * SCALE
+    for letter_size in range(size, 0, -1):
+        font = handwriting(letter_size) if pen else face(letter_size, "Bold")
+        left, _, right, _ = font.getbbox(label, anchor="mm")
+        if max(-left, right) <= clearance:
+            break
+    ticket.draw.text(pixels((w / 2, h / 2 - 1)), label, font=font, fill=ink, anchor="mm")
     turned = ticket.image.rotate(angle, expand=True, resample=Image.Resampling.BICUBIC)
     x, y = pixels((cx, cy))
     origin = (x - turned.width // 2, y - turned.height // 2)
@@ -102,7 +105,7 @@ def case(draft, title):
     name, shadow, light, _, _ = COLORS[draft]
     p = Panel(color="#171a18")
     wood(p, (11, 10, 1269, 616), name, shadow, light, 22, turn=draft != "E")
-    p.rect((11, 10, 1268, 615), None, "#554b3c" if draft != "F" else "#93abb2", radius=22, weight=2)
+    p.rect((11, 10, 1268, 615), None, "#554b3c" if draft != "F" else "#70533c", radius=22, weight=2)
     p.rect((20, 19, 1259, 607), None, "#372c25" if draft == "E" else "#a7997f", radius=17)
     for x in (30, 1250):
         for y in (30, 594):

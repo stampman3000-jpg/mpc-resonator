@@ -4,9 +4,9 @@
 
 `make toybox` renders these three 1280 × 628 panels with Membrane and Twin selected. The boards use two CC0 wood photographs. The knobs, slider caps, and little body shapes use the generated sprite sheets. The taped labels and controls are composed at the MPC's native tab size.
 
-- [D · Toybox](D/preview.png) puts the six toy pieces in a green inset tray and the controls alongside. This is the working alternate skin. Tap a shape to change Body, drag a cap or slider to edit, and use **BENCH** for Drive, Material and velocity response.
+- [D · Toybox](D/preview.png) puts the six toy pieces in a green inset tray and the controls alongside. Tap a shape to change Body, drag a cap or slider to edit, and use **BENCH** for Drive, Material and velocity response.
 - [E · Parts Drawer](E/preview.png) uses dark timber, blackened brass knobs and a full-width row of body pieces above four drawers.
-- [F · Painted Lid](F/preview.png) uses blue timber and ceramic knobs with the shape pieces in a side tray.
+- [F · Painted Lid](F/preview.png) uses brown timber, a blue inset, ceramic knobs, and the shape pieces in a side tray. Clear tape grips the blank ends of the paper. `make painted-lid` builds the playable F skin for the instrument and insert.
 
 [Local source assets and ImageGen prompts](toybox-assets/README.md)
 

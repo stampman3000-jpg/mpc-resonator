@@ -25,6 +25,8 @@ bash tools/build_all.sh
 
 `make toybox` renders the three wooden studies and the playable Toybox skin. `SKIN=toybox bash tools/build_all.sh` packages that skin in the two `-toybox-candidate-` archives. The [art sources and prompts](docs/ui-drafts/toybox-assets/README.md) list the local image inputs.
 
+`make painted-lid` renders the brown-wood Painted Lid panel and its skin bindings. `SKIN=painted-lid bash tools/build_all.sh` packages it in the `-painted-lid-candidate-` archives.
+
 `build_all.sh` uses local Docker images `arm32v7/gcc:11-bullseye`, `arm64v8/gcc:12-bookworm` and `python:3.11-slim`. It runs the engine and VST2 ABI tests on both targets, then validates the combined staging folders and writes one archive per architecture to `dist/`. ARMv7 uses `-march=armv7-a -mtune=cortex-a17 -mfpu=neon-vfpv4 -mfloat-abi=hard`. AArch64 uses `-march=armv8-a -mtune=cortex-a55`. Both use `-O3`, static GCC and C++ runtimes, and the SDK export map. Native and ARMv7 benchmark logs go under `build/`.
 
 Each archive contains both plugin folders, `INSTALL.txt`, and the optional manual registration entries for its architecture. Gen 1 uses `pluginList-arm` and Gen 2 uses `pluginList-arm-64bit`. Both packages use scripted UI version `0.1.0.0`.

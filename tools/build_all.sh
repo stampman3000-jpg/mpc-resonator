@@ -12,8 +12,8 @@ cd "$root"
 
 case "$skin" in
     graphite) ui_target=ui ;;
-    toybox) ui_target=toybox ;;
-    *) printf 'SKIN must be graphite or toybox.\n' >&2; exit 1 ;;
+    toybox|painted-lid) ui_target="$skin" ;;
+    *) printf 'SKIN must be graphite, toybox or painted-lid.\n' >&2; exit 1 ;;
 esac
 
 container() {

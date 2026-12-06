@@ -59,7 +59,7 @@ def package(folders, arch, destination, skin):
     key, list_name = ARCHES[arch]
     plugin_list = ET.Element(list_name)
     version = folders[0][1]["version"]
-    variant = "-toybox" if skin == "toybox" else ""
+    variant = "" if skin == "graphite" else "-" + skin
     zip_path = destination / f"resonator-{version}{variant}-candidate-mpc-{arch}.zip"
     with ZipFile(zip_path, "w", ZIP_DEFLATED, compresslevel=9) as archive:
         for folder, config in folders:
@@ -107,10 +107,10 @@ actual absolute drive path. Preserve existing entries and settings.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sdk", type=Path)
-    parser.add_argument("--skin", choices=("graphite", "toybox"), default="graphite")
+    parser.add_argument("--skin", choices=("graphite", "toybox", "painted-lid"), default="graphite")
     args = parser.parse_args()
     sdk = args.sdk.resolve()
-    skin_dir = ROOT / "build" / ("skins-toybox" if args.skin == "toybox" else "skins")
+    skin_dir = ROOT / "build" / ("skins" if args.skin == "graphite" else f"skins-{args.skin}")
     out = ROOT / "dist"
     out.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="candidate-", dir=ROOT / "build") as temporary:

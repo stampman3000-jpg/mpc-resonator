@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render three wooden panel studies and assemble the playable Toybox skin."""
+"""Render the wooden panel studies and assemble a playable wooden skin."""
 
 import argparse
 import json
@@ -31,7 +31,7 @@ INSERT = (
 INSERT_BENCH = (INSERT[0], ("Material", "Root Note", "Position", "Size"), INSERT[2], INSERT[3])
 GROUPS = ("SHAPES", "STRIKE", "FM", "OUTPUT")
 FRAMES = 49
-BODY_RECT = (46, 165, 410, 246)
+SKIN_DRAFTS = {"toybox": "D", "painted-lid": "F"}
 
 
 def keys(draft):
@@ -40,6 +40,19 @@ def keys(draft):
     if draft == "E":
         return [(193 + i * 169, 131) for i in range(6)]
     return [(871 + i % 2 * 168, 151 + i // 2 * 134) for i in range(6)]
+
+
+def body_bounds(draft):
+    xs, ys = zip(*keys(draft))
+    w, h = KEY_SIZE
+    pad = 6
+    return min(xs) - pad, min(ys) - pad, max(xs) - min(xs) + w + 2 * pad, max(ys) - min(ys) + h + 2 * pad
+
+
+def bank_bounds(draft):
+    if draft == "D":
+        return [bounds(39, 160, 432, 423)] + [bounds(493, 148 + i * 150, 748, 125) for i in range(3)]
+    return [bounds(229, 113, 554, 115)] + [bounds(43, 113 + i * 116, 740, 115) for i in range(1, 4)]
 
 
 def controls(draft, rows):
@@ -57,7 +70,7 @@ def controls(draft, rows):
 
 def plate(draft, title, rows, groups):
     p = case(draft, title)
-    _, _, _, felt, accent = COLORS[draft]
+    _, _, _, felt, _ = COLORS[draft]
     if draft == "D":
         tray(p, (34, 115, 476, 592), felt)
         tape(p, "PICK A SHAPE", 144, 140, 141, 26, 18, -3, pen=True)
@@ -78,13 +91,13 @@ def plate(draft, title, rows, groups):
     else:
         tray(p, (35, 105, 801, 590), felt)
         tray(p, (830, 116, 1246, 590), "#263740")
-        tape(p, "PICK A SHAPE", 1041, 123, 186, 36, 25, 3, pen=True, paper="#e2ecdf")
-        tape(p, "RING", 112, 174, 98, 39, 28, -5, pen=True, paper="#dae4d4")
+        tape(p, "PICK A SHAPE", 1041, 123, 186, 36, 25, 3, pen=True)
+        tape(p, "RING", 112, 174, 98, 39, 28, -5, pen=True)
         for y in (230, 345, 460):
             p.line([(56, y), (783, y)], "#526c7b")
     for i, (name, x, y, w, h) in enumerate(controls(draft, rows)):
         caption = "MEMBRANE HEAD" if name == "Head" else name.upper()
-        ticket_width = min(w - 24, max(71, len(caption) * 7 + 10))
+        ticket_width = min(w - 24, max(78, len(caption) * 7 + 30))
         tape(p, caption, x + w / 2, y + 11, ticket_width, 22, 12 if name == "Head" else 14, (-3, 1, 2, 0, -1)[i % 5],
              paper="#e4dcc4" if draft != "F" else "#dce6dc")
         p.rect((x + w / 2 - 43, y + h - 30, x + w / 2 + 43, y + h - 7), "#152720", "#526552", radius=4)
@@ -119,23 +132,23 @@ def preview(draft, rows, parameters):
     p.result().save(folder / "preview.png", optimize=True)
 
 
-def body_control(ui, choices):
+def body_control(ui, draft, choices, body):
     children = []
-    x0, y0, w, h = BODY_RECT
-    for i, (label, (x, y)) in enumerate(zip(choices, keys("D"))):
+    x0, y0, _, _ = body
+    for i, (label, (x, y)) in enumerate(zip(choices, keys(draft))):
         stem = "body-" + label.lower()
         button = ui.button_data(stem + "-on.png", stem + ".png", i, len(choices))
         children.append(ui.entry(label, "Button", button, bounds(x - x0, y - y0, *KEY_SIZE), "No", "Show", "Always"))
     return ui.component_definition(ui.control_actions("menu overlay"), children, "00000000")
 
 
-def parameter_control(ui, parameter, w, h):
+def parameter_control(ui, draft, parameter, w, h):
     name = parameter["name"]
     choice = bool(parameter["choices"])
     overlay = "menu overlay" if choice else "size overlay" if name == "Size" else "knob overlay"
     film = ui.knob_filmstrip_data("fader.png" if name in FADERS else "dial.png", FRAMES,
                                 "Horizontal" if name in FADERS else "Vertical")
-    accent = argb(COLORS["D"][-1])
+    accent = argb(COLORS[draft][-1])
     value = ui.label_data("Value", accent, 19, "horizontallyCentred verticallyCentred")
     children = [
         ui.entry("focus", "Focus", ui.focus_data(accent), bounds(0, 0, w, h), "No", "Show", "WhenFocussed"),
@@ -145,22 +158,23 @@ def parameter_control(ui, parameter, w, h):
     return ui.component_definition(ui.control_actions(overlay), children, "00000000")
 
 
-def assets(directory, choices):
+def assets(directory, draft, choices):
     directory.mkdir(parents=True, exist_ok=True)
     for i, name in enumerate(choices):
         for on in (False, True):
             suffix = "-on" if on else ""
-            key_tile("D", name, i, on).save(directory / f"body-{name.lower()}{suffix}.png", optimize=True)
+            key_tile(draft, name, i, on).save(directory / f"body-{name.lower()}{suffix}.png", optimize=True)
     for render in (dial, fader):
-        image_strip([render("D", i / (FRAMES - 1)) for i in range(FRAMES)], directory / (render.__name__ + ".png"))
+        image_strip([render(draft, i / (FRAMES - 1)) for i in range(FRAMES)], directory / (render.__name__ + ".png"))
 
 
-def skin(ui, directory, title, pages, parameters, quick):
+def skin(ui, directory, draft, title, pages, parameters, quick):
     obj = ui.obj
     choice = parameters["Body"]["choices"]
-    assets(directory, choice)
+    assets(directory, draft, choice)
+    body = body_bounds(draft)
     definitions = {
-        "shape keys": body_control(ui, choice),
+        "shape keys": body_control(ui, draft, choice, body),
         "knob overlay": ui.overlay_component("KnobOverlay", ui.knob_overlay_data(), "00000000"),
         "size overlay": ui.overlay_component("KnobOverlay", ui.knob_overlay_data(True), "00000000"),
         "menu overlay": ui.overlay_component("MenuOverlay", ui.menu_overlay_data(), "00000000"),
@@ -169,19 +183,18 @@ def skin(ui, directory, title, pages, parameters, quick):
     tabs = []
     for index, (tab, rows, groups) in enumerate(pages):
         background = tab.lower() + ".png"
-        plate("D", title, rows, groups).result().save(directory / background, optimize=True)
-        entries = [ui.entry("Body", "shape keys", marker, bounds(*BODY_RECT), "Yes", "Hide", "Always",
+        plate(draft, title, rows, groups).result().save(directory / background, optimize=True)
+        entries = [ui.entry("Body", "shape keys", marker, bounds(*body), "Yes", "Hide", "Always",
                             remap=[("Data", handle(parameters["Body"]))])]
-        for name, x, y, w, h in controls("D", rows):
+        for name, x, y, w, h in controls(draft, rows):
             parameter = parameters[name]
             definition = f"woodwork {parameter['index']} {w}"
-            definitions.setdefault(definition, parameter_control(ui, parameter, w, h))
+            definitions.setdefault(definition, parameter_control(ui, draft, parameter, w, h))
             entries.append(ui.entry(name, definition, marker, bounds(x, y, w, h), "Yes", "Hide", "Always",
                                     remap=[("Data", handle(parameter))]))
-        rectangles = [bounds(39, 160, 432, 423)] + [bounds(493, 148 + i * 150, 748, 125) for i in range(3)]
         deck = ui.component_definition([], entries, "ff171a18", bg_image=background)
         tabs.append(obj(("version", 1), ("tabName", tab), ("fnKeyIndex", index), ("fnKeySubIndex", 0),
-                        ("componentDefinition", deck), ("qlinkBoundsData", rectangles)))
+                        ("componentDefinition", deck), ("qlinkBoundsData", bank_bounds(draft))))
 
     local = [obj(("key", key), ("value", value)) for key, value in definitions.items()]
     defs = obj(("version", 2), ("importFiles", []), ("localComponentDefinitions", local))
@@ -199,19 +212,22 @@ def main():
     parser.add_argument("--sdk", type=Path, required=True)
     parser.add_argument("--instrument", type=Path, required=True)
     parser.add_argument("--insert", type=Path, required=True)
+    parser.add_argument("--skin", choices=SKIN_DRAFTS, default="toybox")
     args = parser.parse_args()
     sys.path.insert(0, str(args.sdk.resolve() / "tools"))
     import gen_ui as ui
 
     instrument = read_params(args.instrument)
     effect = read_params(args.insert)
-    for draft in "DEF":
-        preview(draft, PLAY, instrument)
-    output = ROOT / "build/skins-toybox"
-    skin(ui, output / "Resonator", "Resonator", (("TOYBOX", PLAY, GROUPS),
+    draft = SKIN_DRAFTS[args.skin]
+    for study in "DEF" if draft == "D" else draft:
+        preview(study, PLAY, instrument)
+    output = ROOT / "build" / f"skins-{args.skin}"
+    tab = "TOYBOX" if draft == "D" else "LID"
+    skin(ui, output / "Resonator", draft, "Resonator", ((tab, PLAY, GROUPS),
          ("BENCH", BENCH, ("SHAPES", "TOUCH", "MATERIAL", "OUTPUT"))), instrument,
          ("Decay", "Hardness", "Position", "FM Amount", "Body", "Head", "Exciter", "Damping"))
-    skin(ui, output / "ResonatorFX", "Resonator FX", (("TOYBOX", INSERT, ("SHAPES", "TUNING", "FM / MIX", "OUTPUT")),
+    skin(ui, output / "ResonatorFX", draft, "Resonator FX", ((tab, INSERT, ("SHAPES", "TUNING", "FM / MIX", "OUTPUT")),
          ("BENCH", INSERT_BENCH, ("SHAPES", "MATERIAL", "FM / MIX", "OUTPUT"))), effect,
          ("Mix", "Decay", "Position", "FM Amount", "Body", "Head", "Damping", "Root Note"))
 
