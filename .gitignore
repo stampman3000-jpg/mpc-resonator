@@ -1,0 +1,10 @@
+/build/
+/dist/
+__pycache__/
+.DS_Store
+*.dylib
+*.o
+*.png
+*.so
+*.wav
+*.zip

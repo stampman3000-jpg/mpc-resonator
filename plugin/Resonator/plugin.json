@@ -1,0 +1,15 @@
+{
+  "name": "Resonator",
+  "manufacturer": "Stampman3000",
+  "uid": "Rsn1",
+  "version": "0.1.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "category": "Synth",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "description": "Eight voices of modal percussion with FM excitation and resonator modulation.",
+  "file32": "VST/resonator-arm32.so",
+  "file64": "VST/resonator-arm64.so",
+  "license": "MIT"
+}
