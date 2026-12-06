@@ -21,15 +21,8 @@ TRIM = (
     ("Head", "Hardness", "Stiffness", "Vel to Hard"),
     ("Material", "Decay", "Tone", "Drive"),
 )
-INSERT = (
-    ("Body", "Decay", "Damping", "Mix"),
-    ("Material", "Inharm", "Position", "Size"),
-    ("FX Tuning", "Root Note", "FM Ratio", "FM Amount"),
-    ("Spread", "Tone", "Drive", "Level"),
-)
 PLAY_GROUPS = ("BODY", "EXCITER", "FM", "TUNE  /  OUT")
 TRIM_GROUPS = ("RESPONSE", "COLOUR")
-INSERT_GROUPS = ("RESONATOR", "MATERIAL", "TUNING  /  FM", "OUTPUT")
 DIAL_FRAMES = 81
 
 
@@ -145,13 +138,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sdk", type=Path, required=True)
     parser.add_argument("--instrument", type=Path, required=True)
-    parser.add_argument("--insert", type=Path, required=True)
     args = parser.parse_args()
     sys.path.insert(0, str(args.sdk.resolve() / "tools"))
     import gen_ui as ui
 
     instrument = read_params(args.instrument)
-    insert = read_params(args.insert)
     for draft in "ABC":
         draw_preview(ROOT / f"docs/ui-drafts/{draft}/preview.png", draft, PLAY, PLAY_GROUPS, instrument)
     assets = ROOT / "build/skins"
@@ -163,9 +154,6 @@ def main():
     skin(ui, assets / "Resonator", "Resonator", (("PLAY", PLAY, PLAY_GROUPS), ("TRIM", TRIM, TRIM_GROUPS)),
          instrument, ("Decay", "Hardness", "Position", "FM Amount", "Body", "Exciter", "Damping", "Tone"),
          face_strip, body_strip)
-    fx_head = (("Head", "Body", "Decay", "Root Note"),)
-    skin(ui, assets / "ResonatorFX", "Resonator FX", (("INSERT", INSERT, INSERT_GROUPS), ("HEAD", fx_head, ("MEMBRANE",))), insert,
-         ("Mix", "Decay", "Position", "FM Amount", "Body", "Damping", "Root Note", "Tone"), face_strip, body_strip)
 
 
 if __name__ == "__main__":

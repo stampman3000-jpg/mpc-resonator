@@ -87,7 +87,7 @@ float whiteNoise(std::uint32_t& seed)
 
 } // namespace
 
-Engine::Engine(bool insert) : insert_(insert)
+Engine::Engine()
 {
     for (int i = 0; i < sineSize; ++i)
         sineTable_[i] = std::sin(tau * static_cast<float>(i) / sineSize);
@@ -100,7 +100,6 @@ void Engine::prepare(double sampleRate)
                                    ? std::clamp(sampleRate, 8000.0, 192000.0)
                                    : 48000.0);
     smooth_ = 1.0f - loss(.005f, rate_);
-    hpRate_ = 1.0f - std::exp(-tau * 28.0f / rate_);
     fadeLoss_ = loss(.0015f, rate_);
     bowRelease_ = 1.0f - loss(.055f, rate_);
     tensionLoss_ = loss(.016f, rate_);
@@ -112,18 +111,10 @@ void Engine::prepare(double sampleRate)
 void Engine::reset()
 {
     voices_ = {};
-    insertBanks_ = {};
-    heldKeys_.fill(0);
     eventCount_ = 0;
-    followKey_ = -1;
-    insertNote_ = -1;
     filter_ = {};
-    inputLow_ = {};
-    mix_ = unit(params_[Mix]);
     level_ = unit(params_[Level]);
     drive_ = unit(params_[Drive]);
-    if (insert_)
-        tuneInsert();
 }
 
 void Engine::setParameters(const Parameters& values)
@@ -135,7 +126,7 @@ void Engine::setParameters(const Parameters& values)
         const auto& info = parameterInfo[i];
         float value = std::isfinite(values[i]) ? values[i] : info.initial;
         value = std::clamp(value, info.min, info.max);
-        if (info.kind == ParamKind::Integer || info.kind == ParamKind::Choice)
+        if (info.kind == ParamKind::Choice)
             value = std::round(value);
         next[i] = value;
     }
@@ -145,19 +136,13 @@ void Engine::setParameters(const Parameters& values)
     const auto previous = params_;
     params_ = next;
     updateSettings();
-    // Mix, level, tone and drive never require rebuilding poles.
+    // Level, tone and drive never require rebuilding poles.
     const bool rebuild = previous[Body] != next[Body] || previous[Decay] != next[Decay]
                       || previous[Material] != next[Material] || previous[Damping] != next[Damping]
                       || previous[Inharmonicity] != next[Inharmonicity] || previous[Position] != next[Position]
                       || previous[Size] != next[Size] || previous[Spread] != next[Spread]
                       || previous[FmRatio] != next[FmRatio] || previous[FmTarget] != next[FmTarget]
                       || (params_[Body] == Membrane && previous[Head] != next[Head]);
-    if (insert_) {
-        if (rebuild)
-            insertNote_ = -1;
-        tuneInsert();
-        return;
-    }
     const bool updateExciter = previous[Hardness] != next[Hardness] || previous[Stiffness] != next[Stiffness]
                             || previous[Velocity] != next[Velocity];
     for (Voice& voice : voices_) {
@@ -177,7 +162,7 @@ void Engine::updateSettings()
 {
     exciter_ = static_cast<int>(params_[Exciter]);
     fmDepth_ = unit(params_[FmAmount]);
-    fmModes_ = insert_ || params_[FmTarget] == Modes;
+    fmModes_ = params_[FmTarget] == Modes;
     burstLoss_ = loss(lerp(.030f, .0035f, unit(params_[Stiffness])), rate_);
     fmLoss_ = loss(lerp(.034f, .006f, unit(params_[Stiffness])), rate_);
     const float cutoff = 160.0f * std::exp2(7.1f * unit(params_[Tone]));
@@ -229,10 +214,7 @@ void Engine::configureBank(Bank& bank, int note, float pan)
         const float radius = std::exp(-6.907755f * lossRate / rate_);
         bank.cosine[i] = radius * std::cos(tau * normalized);
         bank.sine[i] = radius * std::sin(tau * normalized);
-        const float lossPerSample = 1.0f - radius;
-        // Moderate the gain of long modes on continuous audio while letting a
-        // short impulse excite them strongly enough to hear the tail.
-        bank.inputGain[i] = insert_ ? std::min(.045f, .055f * std::sqrt(lossPerSample) + 2.4f * lossPerSample) : 1.0f;
+        bank.inputGain[i] = 1.0f;
 
         float pickup = 1.0f;
         if (i > 0) {
@@ -291,12 +273,6 @@ void Engine::noteOn(int channel, int note, int velocity)
         return;
     }
     ++eventCount_;
-    if (insert_) {
-        followKey_ = channel * midiNotes + note;
-        heldKeys_[followKey_] = eventCount_;
-        tuneInsert();
-        return;
-    }
 
     // A repeat hit releases the earlier exciter but can leave its body ringing.
     noteOff(channel, note);
@@ -323,15 +299,6 @@ void Engine::noteOff(int channel, int note)
 {
     if (!validKey(channel, note))
         return;
-    if (insert_) {
-        const int key = channel * midiNotes + note;
-        heldKeys_[key] = 0;
-        if (key == followKey_) {
-            updateFollowKey();
-            tuneInsert();
-        }
-        return;
-    }
     for (Voice& voice : voices_)
         if (voice.channel == channel && voice.note == note)
             voice.held = false;
@@ -341,20 +308,6 @@ void Engine::allNotesOff(int channel, bool immediate)
 {
     if (channel < 0 || channel >= 16)
         return;
-    if (insert_) {
-        const auto first = heldKeys_.begin() + channel * midiNotes;
-        std::fill(first, first + midiNotes, 0);
-        updateFollowKey();
-        tuneInsert();
-        if (immediate) {
-            for (Bank& bank : insertBanks_) {
-                bank.real.fill(0.0f);
-                bank.imag.fill(0.0f);
-            }
-            filter_ = {};
-        }
-        return;
-    }
     for (Voice& voice : voices_) {
         if (voice.channel == channel) {
             voice.held = false;
@@ -362,23 +315,6 @@ void Engine::allNotesOff(int channel, bool immediate)
                 voice = {};
         }
     }
-}
-
-void Engine::updateFollowKey()
-{
-    const auto latest = std::max_element(heldKeys_.begin(), heldKeys_.end());
-    followKey_ = *latest == 0 ? -1 : static_cast<int>(latest - heldKeys_.begin());
-}
-
-void Engine::tuneInsert()
-{
-    const int note = params_[Follow] > 0.0f && followKey_ >= 0
-                         ? followKey_ % midiNotes : static_cast<int>(params_[Root]);
-    if (insertNote_ == note)
-        return;
-    insertNote_ = note;
-    configureBank(insertBanks_[0], note, -.42f);
-    configureBank(insertBanks_[1], note, .42f);
 }
 
 float Engine::sine(float cycles) const
@@ -503,55 +439,29 @@ Engine::Stereo Engine::processVoice(Voice& voice) const
     return sample;
 }
 
-Engine::Stereo Engine::processInsert(Stereo dry)
+Engine::Stereo Engine::finish(Stereo sample)
 {
-    inputLow_.left += hpRate_ * (dry.left - inputLow_.left);
-    inputLow_.right += hpRate_ * (dry.right - inputLow_.right);
-    const Stereo left = processBank(insertBanks_[0], clip(dry.left - inputLow_.left));
-    const Stereo right = processBank(insertBanks_[1], clip(dry.right - inputLow_.right));
-    // Feed the two inputs into independent banks so the wet path retains side information.
-    const float cross = .26f - .16f * unit(params_[Spread]);
-    return {lerp(left.left, right.left, cross), lerp(right.right, left.right, cross)};
+    filter_.left += toneRate_ * (sample.left - filter_.left);
+    filter_.right += toneRate_ * (sample.right - filter_.right);
+    const float gain = .62f * level_ * (1.0f + 4.0f * drive_ * drive_);
+    return {clip(filter_.left * gain), clip(filter_.right * gain)};
 }
 
-Engine::Stereo Engine::finish(Stereo wet, Stereo dry)
-{
-    filter_.left += toneRate_ * (wet.left - filter_.left);
-    filter_.right += toneRate_ * (wet.right - filter_.right);
-    const float gain = (insert_ ? 1.0f : .62f) * level_ * (1.0f + 4.0f * drive_ * drive_);
-    wet = {clip(filter_.left * gain), clip(filter_.right * gain)};
-    if (insert_)
-        return {lerp(dry.left, wet.left, mix_), lerp(dry.right, wet.right, mix_)};
-    return wet;
-}
-
-void Engine::render(float* outLeft, float* outRight, int frames, const float* inLeft, const float* inRight)
+void Engine::render(float* outLeft, float* outRight, int frames)
 {
     const FlushDenormals flush;
     const float level = unit(params_[Level]);
     const float drive = unit(params_[Drive]);
-    const float mix = unit(params_[Mix]);
     for (int i = 0; i < frames; ++i) {
         level_ += smooth_ * (level - level_);
         drive_ += smooth_ * (drive - drive_);
-        Stereo dry, wet;
-        if (insert_) {
-            mix_ += smooth_ * (mix - mix_);
-            if (std::fabs(mix - mix_) < 1.0e-6f)
-                mix_ = mix;
-            if (inLeft && std::isfinite(inLeft[i]))
-                dry.left = std::clamp(inLeft[i], -8.0f, 8.0f);
-            if (inRight && std::isfinite(inRight[i]))
-                dry.right = std::clamp(inRight[i], -8.0f, 8.0f);
-            wet = processInsert(dry);
-        } else {
-            for (Voice& voice : voices_) {
-                const Stereo sample = processVoice(voice);
-                wet.left += sample.left;
-                wet.right += sample.right;
-            }
+        Stereo sum;
+        for (Voice& voice : voices_) {
+            const Stereo sample = processVoice(voice);
+            sum.left += sample.left;
+            sum.right += sample.right;
         }
-        const Stereo sample = finish(wet, dry);
+        const Stereo sample = finish(sum);
         if (outLeft)
             outLeft[i] = quiet(sample.left);
         if (outRight)
@@ -569,8 +479,6 @@ bool Engine::noteHeld(int channel, int note) const
 {
     if (!validKey(channel, note))
         return false;
-    if (insert_)
-        return heldKeys_[channel * midiNotes + note] != 0;
     return std::any_of(voices_.begin(), voices_.end(), [channel, note](const Voice& voice) {
         return voice.held && voice.channel == channel && voice.note == note;
     });

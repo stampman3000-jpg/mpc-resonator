@@ -33,17 +33,12 @@ float peak(const std::vector<float>& audio)
 
 void stableAtExtremes()
 {
-    Engine synth, fx(true);
+    Engine synth;
     constexpr int frames = 1800;
-    std::vector<float> left(frames), right(frames), input(frames);
-    for (int i = 0; i < frames; ++i)
-        input[i] = (i % 27 == 0) ? .99f : (i % 3 == 0 ? -.9f : .7f);
-    input[88] = std::numeric_limits<float>::quiet_NaN();
-    input[101] = std::numeric_limits<float>::infinity();
+    std::vector<float> left(frames), right(frames);
 
     for (auto rate : {44100, 48000}) {
         synth.prepare(rate);
-        fx.prepare(rate);
         for (int body = Bar; body <= String; ++body) {
             for (int source = Mallet; source <= Bow; ++source) {
                 for (float target : {float(Strike), float(Modes)}) {
@@ -71,15 +66,6 @@ void stableAtExtremes()
                     require(peak(left) <= 1.00001f, "bounded changes on running voices");
                 }
             }
-            auto params = defaultParameters();
-            params[Body] = static_cast<float>(body);
-            params[FmAmount] = params[Mix] = params[Drive] = params[Level] = 100;
-            params[FmRatio] = 8;
-            params[Decay] = 6500;
-            fx.setParameters(params);
-            fx.reset();
-            fx.render(left.data(), right.data(), frames, input.data(), input.data());
-            require(peak(left) <= 1.00001f && peak(right) <= 1.00001f, "bounded wet insert");
         }
     }
 }
@@ -145,52 +131,6 @@ void tuning()
             requireTuned(audio, rate, 69 - params[Size]);
         }
     }
-}
-
-void insertTuningAndDry()
-{
-    Engine fx(true);
-    auto params = defaultParameters();
-    params[Body] = Tube;
-    params[Root] = 60;
-    params[Inharmonicity] = params[FmAmount] = params[Drive] = 0;
-    params[Mix] = 100;
-    params[Follow] = 1;
-    fx.setParameters(params);
-    fx.prepare(48000);
-    std::vector<float> source(10000), left(source.size()), right(source.size());
-
-    auto verify = [&](int note) {
-        fx.allNotesOff(15, true); // Clear the ring while preserving the held notes on channels 0 and 1.
-        source.assign(source.size(), 0.0f);
-        source[0] = 1.0f;
-        left = source;
-        fx.render(left.data(), right.data(), static_cast<int>(left.size()), left.data(), nullptr);
-        requireTuned(left, 48000, static_cast<float>(note));
-        require(peak(right) > 0.00001f, "insert has stereo pickup");
-    };
-
-    verify(60);
-    fx.noteOn(0, 67, 127);
-    fx.noteOn(1, 76, 120);
-    verify(76);
-    fx.noteOff(1, 76);
-    verify(67);
-    fx.noteOff(0, 67);
-    verify(60);
-    params[Follow] = 0;
-    fx.setParameters(params);
-    fx.noteOn(0, 75, 127);
-    verify(60);
-
-    params[Mix] = 0;
-    params[Level] = 0;
-    fx.setParameters(params);
-    fx.reset();
-    for (std::size_t i = 0; i < source.size(); ++i)
-        source[i] = (i % 19 - 9.0f) / 10.0f;
-    fx.render(left.data(), right.data(), static_cast<int>(left.size()), source.data(), source.data());
-    require(source == left && source == right, "exact dry path at zero mix");
 }
 
 void modulationAndVelocity()
@@ -295,17 +235,14 @@ void stealing()
 
 void tailsAndDenormals()
 {
-    Engine synth, fx(true);
+    Engine synth;
     auto params = defaultParameters();
     params[Exciter] = Bow;
-    params[Mix] = 100;
     params[Decay] = 45;
     params[Material] = 0;
     params[Tone] = 0;
     synth.setParameters(params);
-    fx.setParameters(params);
-    fx.reset();
-    std::vector<float> buffer(256), tiny(256, std::numeric_limits<float>::denorm_min());
+    std::vector<float> buffer(256);
     synth.noteOn(0, 60, 110);
     for (int block = 0; block < 40; ++block)
         synth.render(buffer.data(), nullptr, static_cast<int>(buffer.size()));
@@ -317,8 +254,6 @@ void tailsAndDenormals()
             require(std::fpclassify(value) != FP_SUBNORMAL, "normal or zero synth output");
     }
     require(peak(buffer) == 0.0f && synth.activeVoices() == 0, "tail falls to exact silence");
-    fx.render(buffer.data(), nullptr, static_cast<int>(buffer.size()), tiny.data(), tiny.data());
-    require(peak(buffer) == 0.0f, "subnormal FX input renders silence");
 }
 
 void deterministic()
@@ -345,11 +280,10 @@ int main()
 {
     stableAtExtremes();
     tuning();
-    insertTuningAndDry();
     modulationAndVelocity();
     membraneHeads();
     stealing();
     tailsAndDenormals();
     deterministic();
-    std::cout << "PASS: extremes, pitch, FM sidebands, velocity, membrane heads, insert mix and tuning, steals, denormals, determinism\n";
+    std::cout << "PASS: extremes, pitch, FM sidebands, velocity, membrane heads, steals, denormals, determinism\n";
 }

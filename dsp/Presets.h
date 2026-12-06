@@ -85,17 +85,4 @@ inline constexpr Preset instrumentPresets[] {
            {Stiffness, 19}, {FmRatio, 1.62f}, {FmAmount, 93}, {Spread, 87}, {Tone, 60}, {Level, 66}}),
 };
 
-inline constexpr Preset insertPresets[] {
-    patch("Tuned Bronze", 48, Bell, Mallet,
-          {{Mix, 45}, {Root, 48}, {Decay, 1530}, {Material, 78}, {FmAmount, 12}}),
-    patch("Pipe Doubler", 45, Tube, Mallet,
-          {{Mix, 57}, {Root, 45}, {Follow, 1}, {Decay, 540}, {Inharmonicity, 72}, {Position, 37}, {FmAmount, 0}}),
-    patch("Sheet Wash", 43, Plate, Mallet,
-          {{Mix, 86}, {Root, 43}, {Decay, 3350}, {Material, 85}, {Position, 70}, {Damping, 47},
-           {FmAmount, 72}, {FmRatio, .69f}, {Spread, 82}, {Drive, 30}}),
-    patch("Drum Skin", 36, Membrane, Mallet,
-          {{Head, TwinHead}, {Mix, 68}, {Root, 36}, {Decay, 375}, {Damping, 65}, {Material, 24}, {Position, 18},
-           {FmAmount, 26}, {FmRatio, 1.6f}, {Drive, 47}}),
-};
-
 } // namespace resonator

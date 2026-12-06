@@ -175,8 +175,7 @@ def artwork_b(title, groups):
             p.screw(x, y, "#455058")
     p.rect((42, 36, 46, 64), "#78e9c5", radius=2)
     p.text(title.upper(), 59, 48, 36, "#eaf2ef", "Bold", spacing=2.0)
-    p.text("AUDIO IN  /  BODY  /  OUT" if title.endswith("FX") else "EXCITER  /  BODY  /  OUT",
-           1226, 50, 16, "#acbfbd", "SemiBold", "rm")
+    p.text("EXCITER  /  BODY  /  OUT", 1226, 50, 16, "#acbfbd", "SemiBold", "rm")
     p.line([(41, 76), (1239, 76)], "#465258")
     p.line([(41, 77), (1239, 77)], "#151c20")
     p.rect((32, 90, 331, 586), "#10171b", "#4a575d", 8)

@@ -14,7 +14,6 @@ SHARED := -shared -Wl,--no-undefined -Wl,--gc-sections -Wl,--exclude-libs,ALL \
 endif
 
 SYNTH := $(BUILD)/resonator$(LIB_SUFFIX)
-INSERT := $(BUILD)/resonator-fx$(LIB_SUFFIX)
 ENGINE := $(BUILD)/dsp/Engine.o
 
 .PHONY: test bench renders ui toybox painted-lid skin-params plugin test-abi test-plugin sdk-check
@@ -29,22 +28,20 @@ renders: $(BUILD)/render_presets
 
 skin-params: plugin $(BUILD)/host_sim
 	$(BUILD)/host_sim $(SYNTH) dump >$(BUILD)/instrument.json
-	$(BUILD)/host_sim $(INSERT) dump >$(BUILD)/insert.json
 
 ui: skin-params
-	python3 tools/skins.py --sdk "$(MPC_SDK)" --instrument $(BUILD)/instrument.json --insert $(BUILD)/insert.json
+	python3 tools/skins.py --sdk "$(MPC_SDK)" --instrument $(BUILD)/instrument.json
 
 toybox painted-lid: skin-params
-	python3 tools/toybox_skin.py --sdk "$(MPC_SDK)" --instrument $(BUILD)/instrument.json --insert $(BUILD)/insert.json --skin $@
+	python3 tools/toybox_skin.py --sdk "$(MPC_SDK)" --instrument $(BUILD)/instrument.json --skin $@
 
-plugin: sdk-check $(SYNTH) $(INSERT)
+plugin: sdk-check $(SYNTH)
 
 test-abi: plugin $(BUILD)/test_plugin
-	$(BUILD)/test_plugin $(SYNTH) $(INSERT)
+	$(BUILD)/test_plugin $(SYNTH)
 
 test-plugin: test-abi $(BUILD)/host_sim
 	$(BUILD)/host_sim $(SYNTH) test --notes 48,55,60 --block 256 --playing
-	$(BUILD)/host_sim $(INSERT) test --block 256 --playing
 
 sdk-check:
 	@test -f "$(MPC_SDK)/framework/mpc_plugin.h" || { \
@@ -54,14 +51,7 @@ $(BUILD)/plugin/Plugin.o: plugin/Plugin.cpp | sdk-check
 	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -isystem "$(MPC_SDK)/framework" -c $< -o $@
 
-$(BUILD)/plugin/Insert.o: plugin/Plugin.cpp | sdk-check
-	@mkdir -p $(@D)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -isystem "$(MPC_SDK)/framework" -DRESONATOR_INSERT=1 -c $< -o $@
-
 $(SYNTH): $(ENGINE) $(BUILD)/plugin/Plugin.o
-	$(CXX) $(ARCH_FLAGS) $(LDFLAGS) $(SHARED) $^ -o $@
-
-$(INSERT): $(ENGINE) $(BUILD)/plugin/Insert.o
 	$(CXX) $(ARCH_FLAGS) $(LDFLAGS) $(SHARED) $^ -o $@
 
 $(BUILD)/%.o: %.cpp
@@ -86,6 +76,6 @@ $(BUILD)/host_sim: $(MPC_SDK)/tools/host-sim/host_sim.cpp | sdk-check
 	$(CXX) -std=c++17 -O2 $(ARCH_FLAGS) $< -ldl -pthread -o $@
 
 -include $(ENGINE:.o=.d)
--include $(BUILD)/plugin/Plugin.d $(BUILD)/plugin/Insert.d
+-include $(BUILD)/plugin/Plugin.d
 -include $(BUILD)/tests/test_engine.d $(BUILD)/tests/bench_engine.d $(BUILD)/tests/test_plugin.d
 -include $(BUILD)/tools/render_presets.d

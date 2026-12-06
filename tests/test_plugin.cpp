@@ -103,7 +103,7 @@ void legacyHead(AEffect* effect)
     require(effect->getParameter(effect, head) == 0.f, "legacy state defaults to the Open head");
 }
 
-void check(const char* library, bool insert)
+void check(const char* library)
 {
     void* module = dlopen(library, RTLD_NOW | RTLD_LOCAL);
     if (!module) {
@@ -114,28 +114,19 @@ void check(const char* library, bool insert)
     require(entry != nullptr, "VSTPluginMain export");
     AEffect* effect = entry(host);
     require(effect && effect->magic == kEffectMagic, "valid effect instance");
-    require(effect->numOutputs == 2 && effect->numInputs == (insert ? 2 : 0), "expected stereo I/O");
-    require(effect->numPrograms == (insert ? 4 : 20), "factory program count");
-    require(bool(effect->flags & effFlagsIsSynth) == !insert, "instrument/effect flags");
+    require(effect->numOutputs == 2 && effect->numInputs == 0, "expected instrument channels");
+    require(effect->numPrograms == 20, "factory program count");
+    require((effect->flags & effFlagsIsSynth) != 0, "instrument flag");
     char capability[] = "receiveVstMidiEvent";
     require(effect->dispatcher(effect, effCanDo, 0, 0, capability, 0) == 1, "accepts MIDI");
     open(effect);
 
     std::array<float, frames> left {}, right {};
     float* channels[] = {left.data(), right.data()};
-    if (insert) {
-        effect->setParameter(effect, indexOf(effect, "Mix"), 1);
-        effect->setParameter(effect, indexOf(effect, "FX Tuning"), 1);
-        open(effect);
-        note(effect, 69, 0);
-        left[noteOffset] = .85f;
-        right[noteOffset] = -.60f;
-    } else {
-        note(effect, 69, noteOffset);
-    }
-    effect->processReplacing(effect, insert ? channels : nullptr, channels, frames);
+    note(effect, 69, noteOffset);
+    effect->processReplacing(effect, nullptr, channels, frames);
     require(std::all_of(left.begin(), left.begin() + noteOffset, [](float x) { return x == 0; }),
-            "sample-accurate note or in-place input onset");
+            "sample-accurate note onset");
     float energy = 0.0f;
     for (int i = noteOffset + 1; i < frames; ++i) {
         require(std::isfinite(left[i]) && std::isfinite(right[i]), "finite stereo output");
@@ -147,14 +138,13 @@ void check(const char* library, bool insert)
     effect->dispatcher(effect, effMainsChanged, 0, 0, nullptr, 0);
     effect->dispatcher(effect, effClose, 0, 0, nullptr, 0);
     dlclose(module);
-    std::printf("PASS: %s ABI, MIDI timing, signal and state\n", insert ? "insert" : "instrument");
+    std::puts("PASS: instrument ABI, MIDI timing, signal and state");
 }
 
 } // namespace
 
 int main(int argc, char** argv)
 {
-    require(argc == 3, "usage: test_plugin instrument-library insert-library");
-    check(argv[1], false);
-    check(argv[2], true);
+    require(argc == 2, "usage: test_plugin instrument-library");
+    check(argv[1]);
 }

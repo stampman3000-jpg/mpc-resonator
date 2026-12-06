@@ -23,13 +23,6 @@ BENCH = (
     ("Material", "Position", "FM Amount", "Inharm"),
     ("Size", "Drive", "Tone", "Level"),
 )
-INSERT = (
-    ("Body", "Head", "Decay", "Damping"),
-    ("FX Tuning", "Root Note", "Position", "Size"),
-    ("FM Ratio", "FM Amount", "Inharm", "Mix"),
-    ("Spread", "Tone", "Drive", "Level"),
-)
-INSERT_BENCH = (INSERT[0], ("Material", "Root Note", "Position", "Size"), INSERT[2], INSERT[3])
 GROUPS = ("SHAPES", "STRIKE", "FM", "OUTPUT")
 FRAMES = 49
 SKIN_DRAFTS = {"toybox": "D", "painted-lid": "F"}
@@ -218,14 +211,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sdk", type=Path, required=True)
     parser.add_argument("--instrument", type=Path, required=True)
-    parser.add_argument("--insert", type=Path, required=True)
     parser.add_argument("--skin", choices=SKIN_DRAFTS, default="toybox")
     args = parser.parse_args()
     sys.path.insert(0, str(args.sdk.resolve() / "tools"))
     import gen_ui as ui
 
     instrument = read_params(args.instrument)
-    effect = read_params(args.insert)
     draft = SKIN_DRAFTS[args.skin]
     for study in "DEF" if draft == "D" else draft:
         preview(study, PLAY, instrument)
@@ -234,9 +225,6 @@ def main():
     skin(ui, output / "Resonator", draft, "Resonator", ((tab, PLAY, GROUPS),
          ("BENCH", BENCH, ("SHAPES", "TOUCH", "MATERIAL", "OUTPUT"))), instrument,
          ("Decay", "Hardness", "Position", "FM Amount", "Body", "Head", "Exciter", "Damping"))
-    skin(ui, output / "ResonatorFX", draft, "Resonator FX", ((tab, INSERT, ("SHAPES", "TUNING", "FM / MIX", "OUTPUT")),
-         ("BENCH", INSERT_BENCH, ("SHAPES", "MATERIAL", "FM / MIX", "OUTPUT"))), effect,
-         ("Mix", "Decay", "Position", "FM Amount", "Body", "Head", "Damping", "Root Note"))
 
 
 if __name__ == "__main__":

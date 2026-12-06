@@ -13,7 +13,7 @@ SOURCES = ROOT / "docs/ui-drafts/toybox-assets"
 KEY_SIZE = (130, 111)
 KNOB_SIZE = (72, 66)
 FADER_SIZE = (120, 55)
-FADERS = {"Position", "FM Amount", "Spread", "Level", "Mix", "Drive"}
+FADERS = {"Position", "FM Amount", "Spread", "Level", "Drive"}
 LID_PRINT = "#f2e4c6"
 
 COLORS = {
@@ -132,8 +132,7 @@ def case(draft, title):
         p.rect((52, 28, right, 90), "#202c32", "#b89970", radius=5)
         lid_heading(p, title, 75, 57, 51, "lm")
     else:
-        title_width = 370 if title.endswith("FX") else 322
-        tape(p, title.upper(), 223 if draft != "E" else 638, 62, title_width, 59, 45, 2 if draft == "D" else -2,
+        tape(p, title.upper(), 223 if draft != "E" else 638, 62, 322, 59, 45, 2 if draft == "D" else -2,
              pen=True)
     return p
 

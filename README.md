@@ -1,14 +1,13 @@
-# Resonator 0.2.1
+# Resonator 1.0.0
 
-An MPC instrument and stereo insert by Stampman3000. Six resonant bodies turn mallets, noise, plucks and sustained bow noise into pitched percussion and textures. The instrument has eight voices with up to 16 modes each. The bank includes 20 instrument patches and four insert patches.
+An MPC instrument by Stampman3000. Six resonant bodies turn mallets, noise, plucks and sustained bow noise into pitched percussion and textures. Resonator has eight voices with up to 16 modes each and includes 20 factory patches.
 
 ## Play
 
 - Use **Body**, **Decay**, **Damping** and **Material** to set the ring. Use the **Exciter** row to set the strike and move **Position** to find different overtones. **TRIM** has velocity-to-hardness and drive.
-- With **Membrane** selected, turn **Head** for the original **Open** drumhead, pitched **Kettle**, punchier **Twin** or short **Dry** head. Twin adds a velocity-sensitive pitch knock to struck notes. The Toybox skin puts Head under the six direct-touch body keys. On the graphite skin, Head is on the instrument's **TRIM** tab and the insert's **HEAD** tab.
+- With **Membrane** selected, turn **Head** for the original **Open** drumhead, pitched **Kettle**, punchier **Twin** or short **Dry** head. Twin adds a velocity-sensitive pitch knock to struck notes. Find **Head** on **TRIM** in graphite, below the body keys in Toybox, and in the **Ring** row in Painted Lid.
 - **FM Target** selects a two-operator strike burst or frequency modulation of the upper modes. Use **FM Ratio** and **FM Amount** to hear how the strike or the ring changes. **Size** shifts tuning by up to an octave. Larger sizes lower the pitch.
-- **Resonator FX** uses the input audio to strike its two banks. Use **Mix** and choose a MIDI note number with **Root Note**, where A4 is 69. **FX Tuning → MIDI** follows the last held note when the host delivers MIDI to the insert. MPC inserts use the Root Note fallback. [SDK host simulator](https://github.com/inmusic-software/mpc-plugin-builder-sdk/blob/main/tools/host-sim/host_sim.cpp#L539)
-- In Screen Q-Link mode the four encoders on the MPC One step through the page's rows top to bottom. In Program Q-Link mode the first bank covers Decay, Hardness, Position and FM Amount on the instrument, and Mix, Decay, Position and FM Amount on the insert. The Force has a separate eight-knob mapping.
+- In Screen Q-Link mode the four encoders on the MPC One step through the page's groups. In Program Q-Link mode the first bank covers Decay, Hardness, Position and FM Amount. The Force has a separate eight-knob mapping.
 
 ## Local build
 
@@ -27,12 +26,12 @@ bash tools/build_all.sh
 
 `make painted-lid` renders the brown-wood Painted Lid panel and its skin bindings. `SKIN=painted-lid bash tools/build_all.sh` packages it in the `-painted-lid-candidate-` archives.
 
-`build_all.sh` uses local Docker images `arm32v7/gcc:11-bullseye`, `arm64v8/gcc:12-bookworm` and `python:3.11-slim`. It runs the engine and VST2 ABI tests on both targets, then validates the combined staging folders and writes one archive per architecture to `dist/`. ARMv7 uses `-march=armv7-a -mtune=cortex-a17 -mfpu=neon-vfpv4 -mfloat-abi=hard`. AArch64 uses `-march=armv8-a -mtune=cortex-a55`. Both use `-O3`, static GCC and C++ runtimes, and the SDK export map. Native and ARMv7 benchmark logs go under `build/`.
+`build_all.sh` uses local Docker images `arm32v7/gcc:11-bullseye`, `arm64v8/gcc:12-bookworm` and `python:3.11-slim`. It runs the engine and VST2 ABI tests on both targets, validates the staged instrument, and writes one archive per architecture to `dist/`. ARMv7 uses `-march=armv7-a -mtune=cortex-a17 -mfpu=neon-vfpv4 -mfloat-abi=hard`. AArch64 uses `-march=armv8-a -mtune=cortex-a55`. Both use `-O3`, static GCC and C++ runtimes, and the SDK export map. Native and ARMv7 benchmark logs go under `build/`.
 
-The default archive contains both plugin folders. With built ARM binaries and skins, run `python3 tools/package_candidates.py "$MPC_SDK" --skin painted-lid --split` to get one instrument ZIP and one FX ZIP per architecture. Each archive contains `INSTALL.txt` and the optional registration entries for its plugin folders. Gen 1 uses `pluginList-arm` and Gen 2 uses `pluginList-arm-64bit`. All packages use scripted UI version `0.1.0.0`.
+The default graphite candidates are `Resonator-1.0.0-candidate-mpc-armv7.zip` and `Resonator-1.0.0-candidate-mpc-aarch64.zip`. Each includes the instrument folder, `INSTALL.txt`, and an optional registration entry. Gen 1 uses `pluginList-arm` and Gen 2 uses `pluginList-arm-64bit`. Both use scripted UI version `0.1.0.0`.
 
 ## Audition files
 
-Run `make renders` for the [factory WAVs and head comparison](docs/renders/README.md). Run `make ui` for the first three [panel drafts](docs/ui-drafts/README.md) or `make toybox` for the wooden studies. The [design](docs/DESIGN.md) covers the modelling choices. The [prototype report](docs/REPORT.md) covers the benchmark and audition.
+Run `make renders` for the [factory WAVs and head comparison](docs/renders/README.md). Run `make ui` for the first three [panel drafts](docs/ui-drafts/README.md) or `make toybox` for the wooden studies. The [design](docs/DESIGN.md) covers the modelling choices. The [candidate report](docs/REPORT.md) covers the benchmark and checks.
 
 MIT licensed. See [LICENSE](LICENSE) and [NOTICE](NOTICE.md).

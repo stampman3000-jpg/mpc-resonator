@@ -16,7 +16,6 @@ using namespace resonator;
 namespace {
 
 constexpr int rate = 48000;
-constexpr double tau = 6.283185307179586;
 
 struct Audio {
     explicit Audio(double seconds) : left(static_cast<std::size_t>(rate * seconds)), right(left.size()) {}
@@ -118,37 +117,6 @@ Audio instrument(const Preset& preset)
     return audio;
 }
 
-Audio insert(const Preset& preset)
-{
-    Engine engine(true);
-    engine.setParameters(preset.values);
-    engine.prepare(rate);
-    Audio source(5.8), output(5.8);
-    std::uint32_t noise = 43;
-    for (int hit = 0; hit < 8; ++hit) {
-        const int offset = static_cast<int>((.075 + .32 * hit) * rate);
-        const float amplitude = hit % 3 == 0 ? .85f : .58f;
-        const bool low = hit % 3 == 0;
-        for (int i = 0; i < rate / 5; ++i) {
-            const double seconds = static_cast<double>(i) / rate;
-            noise = 1664525U * noise + 1013904223U;
-            const float white = static_cast<float>(noise >> 8) * (1.0f / 8388608.0f) - 1.0f;
-            const double frequency = low ? 65.0 : 175.0;
-            const double body = std::sin(tau * frequency * seconds + 2.0 * (1.0 - std::exp(-80.0 * seconds)));
-            const float sample = amplitude * static_cast<float>(.70 * body * std::exp(-seconds * (low ? 38.0 : 95.0))
-                                                                + .31 * white * std::exp(-80.0 * seconds));
-            source.left[offset + i] = sample * (hit % 2 == 0 ? 1.0f : .59f);
-            source.right[offset + i] = sample * (hit % 2 != 0 ? 1.0f : .59f);
-        }
-    }
-    const int change = static_cast<int>(rate * 1.32);
-    engine.render(output.left.data(), output.right.data(), change, source.left.data(), source.right.data());
-    engine.noteOn(0, preset.auditionNote + 7, 100);
-    engine.render(output.left.data() + change, output.right.data() + change,
-                  static_cast<int>(output.left.size()) - change, source.left.data() + change, source.right.data() + change);
-    return output;
-}
-
 std::string fileName(const char* name)
 {
     std::string slug = name;
@@ -191,7 +159,5 @@ int main(int argc, char** argv)
     std::filesystem::create_directories(directory);
     for (const auto& preset : instrumentPresets)
         writeWav(directory / fileName(preset.name), instrument(preset));
-    for (const auto& preset : insertPresets)
-        writeWav(directory / ("fx-" + fileName(preset.name)), insert(preset));
     compareHeads(directory / "heads");
 }
