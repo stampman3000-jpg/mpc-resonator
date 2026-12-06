@@ -11,6 +11,10 @@ Built by Stampman3000, Resonator has six body models, eight voices with up to 16
 - **FM Target** selects a two-operator strike burst or frequency modulation of the upper modes. Use **FM Ratio** and **FM Amount** to hear how the strike or the ring changes. **Size** shifts tuning by up to an octave. Larger sizes lower the pitch.
 - In Screen Q-Link mode the four encoders on the MPC One step through the page's groups. In Program Q-Link mode the first bank covers Decay, Hardness, Position and FM Amount. The Force has a separate eight-knob mapping.
 
+## Install
+
+Unzip `Resonator-1.0.0-mpc-armv7.zip` (Gen 1) or `Resonator-1.0.0-mpc-aarch64.zip` (Gen 2) and copy `portable/Stampman3000 - VST - Resonator` into `VST2 Plugins` on your drive. Open it as an instrument. The zip's `INSTALL.md` has the scripted installer notes. Gen 1 uses `pluginList-arm` and Gen 2 uses `pluginList-arm-64bit`.
+
 ## Local build
 
 The engine needs a C++17 compiler and Make. The plugin also uses the official Akai MPC Plugin Builder SDK. The candidate was checked with SDK commit `c2a720c87dd68cec2d95fe0382099f9b279c3707`. Artwork uses Python 3.9+, Pillow, and Titillium Web from a sibling `open-mpc` checkout. Set `OPEN_MPC` or `FONT_DIR` for another location. [Akai SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk) · [Open MPC](https://github.com/open-mpc/mpc-vst-plugins)
@@ -37,3 +41,5 @@ The default graphite candidates are `Resonator-1.0.0-candidate-mpc-armv7.zip` an
 Run `make renders` for the [factory WAVs and head comparison](docs/renders/README.md). Run `make ui` for the first three [panel drafts](docs/ui-drafts/README.md) or `make toybox` for the wooden studies. The [design](docs/DESIGN.md) covers the modelling choices. The [candidate report](docs/REPORT.md) covers the benchmark and checks.
 
 MIT licensed. See [LICENSE](LICENSE) and [NOTICE](NOTICE.md).
+
+☕ If this saves you time, you can [buy me a coffee](https://paypal.me/johnnybarter1).
