@@ -29,7 +29,7 @@ bash tools/build_all.sh
 
 `build_all.sh` uses local Docker images `arm32v7/gcc:11-bullseye`, `arm64v8/gcc:12-bookworm` and `python:3.11-slim`. It runs the engine and VST2 ABI tests on both targets, then validates the combined staging folders and writes one archive per architecture to `dist/`. ARMv7 uses `-march=armv7-a -mtune=cortex-a17 -mfpu=neon-vfpv4 -mfloat-abi=hard`. AArch64 uses `-march=armv8-a -mtune=cortex-a55`. Both use `-O3`, static GCC and C++ runtimes, and the SDK export map. Native and ARMv7 benchmark logs go under `build/`.
 
-Each archive contains both plugin folders, `INSTALL.txt`, and the optional manual registration entries for its architecture. Gen 1 uses `pluginList-arm` and Gen 2 uses `pluginList-arm-64bit`. Both packages use scripted UI version `0.1.0.0`.
+The default archive contains both plugin folders. With built ARM binaries and skins, run `python3 tools/package_candidates.py "$MPC_SDK" --skin painted-lid --split` to get one instrument ZIP and one FX ZIP per architecture. Each archive contains `INSTALL.txt` and the optional registration entries for its plugin folders. Gen 1 uses `pluginList-arm` and Gen 2 uses `pluginList-arm-64bit`. All packages use scripted UI version `0.1.0.0`.
 
 ## Audition files
 

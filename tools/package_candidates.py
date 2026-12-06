@@ -58,9 +58,11 @@ def registration(root, folder, config, binary):
 def package(folders, arch, destination, skin):
     key, list_name = ARCHES[arch]
     plugin_list = ET.Element(list_name)
-    version = folders[0][1]["version"]
+    first_plugin = folders[0][1]
+    version = first_plugin["version"]
+    kind = {"instrument": "-instrument", "effect": "-fx"}[first_plugin["kind"]] if len(folders) == 1 else ""
     variant = "" if skin == "graphite" else "-" + skin
-    zip_path = destination / f"resonator-{version}{variant}-candidate-mpc-{arch}.zip"
+    zip_path = destination / f"resonator{kind}-{version}{variant}-candidate-mpc-{arch}.zip"
     with ZipFile(zip_path, "w", ZIP_DEFLATED, compresslevel=9) as archive:
         for folder, config in folders:
             binary = config[key]
@@ -78,16 +80,23 @@ def package(folders, arch, destination, skin):
 
         ET.indent(plugin_list, space="    ")
         archive.writestr(f"{list_name}.xml", ET.tostring(plugin_list, encoding="utf-8", xml_declaration=True))
-        archive.writestr("INSTALL.txt", f"""Resonator {version} local candidate ({arch})
+        folder_list = "\n".join(f"  {folder.name}" for folder, _ in folders)
+        usage = {
+            "instrument": "Open Resonator as an instrument.",
+            "effect": "Add Resonator FX to an insert slot. It uses Root Note when the host supplies no MIDI.",
+        }
+        plugin_usage = "\n".join(usage[config["kind"]] for _, config in folders)
+        archive.writestr("INSTALL.txt", f"""{first_plugin['name']} {version} local candidate ({arch})
 
-Copy the two Stampman3000 folders into VST2 Plugins on your drive.
+Copy each folder listed below into VST2 Plugins on your drive.
+{folder_list}
+
 MPC OS 3.10.1 or later uses Preferences > Enhancements (Beta) > Enable
-Enhancements and External Plugin Support. Open Resonator as an instrument
-or add Resonator FX to an insert slot. The FX uses the selected Root Note
-when the host supplies no MIDI.
+Enhancements and External Plugin Support.
+{plugin_usage}
 
-For manual registration, {list_name}.xml supplies the two entries for
-the {list_name} section of MPC.settings. Replace DRIVE_ROOT with the
+For manual registration, use {list_name}.xml for the
+{list_name} section of MPC.settings. Replace DRIVE_ROOT with the
 actual absolute drive path. Preserve existing entries and settings.
 """)
 
@@ -108,6 +117,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sdk", type=Path)
     parser.add_argument("--skin", choices=("graphite", "toybox", "painted-lid"), default="graphite")
+    parser.add_argument("--split", action="store_true", help="write separate instrument and FX ZIPs")
     args = parser.parse_args()
     sdk = args.sdk.resolve()
     skin_dir = ROOT / "build" / ("skins" if args.skin == "graphite" else f"skins-{args.skin}")
@@ -115,8 +125,10 @@ def main():
     out.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="candidate-", dir=ROOT / "build") as temporary:
         folders = [stage(sdk, Path(temporary), plugin, dump, skin_dir) for plugin, dump in PLUGINS.items()]
+        bundles = [[folder] for folder in folders] if args.split else [folders]
         for arch in ARCHES:
-            package(folders, arch, out, args.skin)
+            for bundle in bundles:
+                package(bundle, arch, out, args.skin)
 
 
 if __name__ == "__main__":
