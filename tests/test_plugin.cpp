@@ -82,6 +82,27 @@ void roundTrip(AEffect* effect)
         require(effect->getParameter(effect, i) == expected[i], "exact normalized chunk round-trip");
 }
 
+void legacyHead(AEffect* effect)
+{
+    const int head = indexOf(effect, "Head");
+    require(head == effect->numParams - 1, "head appended after existing parameter indices");
+    effect->setParameter(effect, head, 1.0f);
+    void* state = nullptr;
+    const auto bytes = effect->dispatcher(effect, effGetChunk, 0, 0, &state, 0);
+    const auto* start = static_cast<const unsigned char*>(state);
+    require(bytes > 12 && start, "state available for legacy check");
+    std::vector<unsigned char> old(start, start + bytes);
+    std::size_t headEntry = 12;
+    for (int i = 0; i < head; ++i)
+        headEntry += 1 + old.at(headEntry) + 8;
+    const int headLength = old.at(headEntry);
+    require(headLength == 4 && std::memcmp(old.data() + headEntry + 1, "head", 4) == 0, "legacy chunk head entry");
+    old.erase(old.begin() + headEntry, old.begin() + headEntry + 1 + headLength + 8);
+    --old[8];
+    require(effect->dispatcher(effect, effSetChunk, 0, old.size(), old.data(), 0) == 1, "loads 0.1 state");
+    require(effect->getParameter(effect, head) == 0.f, "legacy state defaults to the Open head");
+}
+
 void check(const char* library, bool insert)
 {
     void* module = dlopen(library, RTLD_NOW | RTLD_LOCAL);
@@ -122,6 +143,7 @@ void check(const char* library, bool insert)
     }
     require(energy > 1e-8f, "audible resonator tail");
     roundTrip(effect);
+    legacyHead(effect);
     effect->dispatcher(effect, effMainsChanged, 0, 0, nullptr, 0);
     effect->dispatcher(effect, effClose, 0, 0, nullptr, 0);
     dlclose(module);

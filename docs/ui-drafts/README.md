@@ -1,7 +1,19 @@
 # Panel drafts
 
+## Wooden studies
+
+`make toybox` renders these three 1280 × 628 panels with Membrane and Twin selected. The boards use two CC0 wood photographs. The knobs, slider caps, and little body shapes use the generated sprite sheets. The taped labels and controls are composed at the MPC's native tab size.
+
+- [D · Toybox](D/preview.png) puts the six toy pieces in a green inset tray and the controls alongside. This is the working alternate skin. Tap a shape to change Body, drag a cap or slider to edit, and use **BENCH** for Drive, Material and velocity response.
+- [E · Parts Drawer](E/preview.png) uses dark timber, blackened brass knobs and a full-width row of body pieces above four drawers.
+- [F · Painted Lid](F/preview.png) uses blue timber and ceramic knobs with the shape pieces in a side tray.
+
+[Local source assets and ImageGen prompts](toybox-assets/README.md)
+
+## Initial studies
+
 `make ui` renders three 1280 × 628 PLAY panels with the same Glass Bloom patch. The drafts use original raster art sized for the MPC tab area.
 
 - [A](A/preview.png) uses a graphite faceplate, cold-blue arcs and four rows with engraved labels.
-- [B](B/preview.png) adds a recessed mint display with a schematic that follows the Body selector. Four Q-Link rows sit alongside it. This panel ships as the working skin for the candidate.
+- [B](B/preview.png) adds a recessed mint display with a schematic that follows the Body selector. Four Q-Link rows sit alongside it. This is the graphite skin.
 - [C](C/preview.png) uses a cobalt faceplate, pale encoder caps and four upright modules.

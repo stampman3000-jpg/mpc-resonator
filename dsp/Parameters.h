@@ -9,12 +9,15 @@ namespace resonator {
 enum Parameter : std::size_t {
     Level, Body, Exciter, Hardness, Stiffness, Velocity, Decay, Material,
     Damping, Inharmonicity, Position, Size, FmTarget, FmRatio, FmAmount,
-    Spread, Tone, Drive, Mix, Follow, Root, ParameterCount
+    Spread, Tone, Drive, Mix, Follow, Root, Head, ParameterCount
 };
 
 enum BodyType { Bar, Bell, Plate, Membrane, Tube, String };
 enum ExciterType { Mallet, Noise, Pluck, Bow };
 enum FmDestination { Strike, Modes };
+enum HeadType { OpenHead, KettleHead, TwinHead, DryHead, HeadCount };
+
+inline constexpr std::array<const char*, HeadCount> headNames {"Open", "Kettle", "Twin", "Dry"};
 
 enum class ParamKind { Continuous, Log, Integer, Choice };
 
@@ -53,6 +56,7 @@ inline constexpr std::array<ParameterInfo, ParameterCount> parameterInfo {{
     {"mix",         "Mix",         0,    100,   45, "%",  ParamKind::Continuous, 0, false, true},
     {"follow",      "FX Tuning",   0,      1,    0, "",   ParamKind::Choice, 0, false, true},
     {"root",        "Root Note",  12,    108,   48, "",   ParamKind::Integer, 0, false, true},
+    {"head",        "Head",        0, HeadCount - 1, OpenHead, "", ParamKind::Choice},
 }};
 
 using Parameters = std::array<float, ParameterCount>;

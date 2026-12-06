@@ -161,6 +161,24 @@ std::string fileName(const char* name)
     return slug + ".wav";
 }
 
+void compareHeads(const std::filesystem::path& directory)
+{
+    std::filesystem::create_directories(directory);
+    auto params = patch("Head study", 48, Membrane, Mallet,
+                        {{Decay, 510}, {Position, 9}, {Material, 61}, {Damping, 29}, {Inharmonicity, 31},
+                         {Hardness, 79}, {Stiffness, 95}, {Tone, 98}, {FmAmount, 0}, {Drive, 0}, {Level, 65}}).values;
+    Engine engine;
+    for (std::size_t head = 0; head < headNames.size(); ++head) {
+        params[Head] = static_cast<float>(head);
+        engine.setParameters(params);
+        engine.prepare(rate);
+        Audio audio(3.0);
+        play(engine, audio, {{.075, 48, 116}, {.35, 48, 0}, {.70, 48, 68}, {.92, 48, 0},
+                             {1.19, 55, 103}, {1.42, 55, 0}, {1.70, 62, 122}, {1.94, 62, 0}});
+        writeWav(directory / fileName(headNames[head]), audio);
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -175,4 +193,5 @@ int main(int argc, char** argv)
         writeWav(directory / fileName(preset.name), instrument(preset));
     for (const auto& preset : insertPresets)
         writeWav(directory / ("fx-" + fileName(preset.name)), insert(preset));
+    compareHeads(directory / "heads");
 }

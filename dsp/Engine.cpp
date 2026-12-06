@@ -103,6 +103,7 @@ void Engine::prepare(double sampleRate)
     hpRate_ = 1.0f - std::exp(-tau * 28.0f / rate_);
     fadeLoss_ = loss(.0015f, rate_);
     bowRelease_ = 1.0f - loss(.055f, rate_);
+    tensionLoss_ = loss(.016f, rate_);
     pluckLoss_ = loss(.00018f, rate_);
     reset();
     updateSettings();
@@ -149,7 +150,8 @@ void Engine::setParameters(const Parameters& values)
                       || previous[Material] != next[Material] || previous[Damping] != next[Damping]
                       || previous[Inharmonicity] != next[Inharmonicity] || previous[Position] != next[Position]
                       || previous[Size] != next[Size] || previous[Spread] != next[Spread]
-                      || previous[FmRatio] != next[FmRatio] || previous[FmTarget] != next[FmTarget];
+                      || previous[FmRatio] != next[FmRatio] || previous[FmTarget] != next[FmTarget]
+                      || (params_[Body] == Membrane && previous[Head] != next[Head]);
     if (insert_) {
         if (rebuild)
             insertNote_ = -1;
@@ -185,6 +187,7 @@ void Engine::updateSettings()
 void Engine::configureBank(Bank& bank, int note, float pan)
 {
     const int body = static_cast<int>(params_[Body]);
+    const auto& modes = body == Membrane ? heads[static_cast<int>(params_[Head])] : bodies[body];
     const float root = noteToHz(static_cast<float>(note) - params_[Size]);
     const float stretch = unit(params_[Inharmonicity]);
     const float position = lerp(.04f, .92f, unit(params_[Position]));
@@ -194,11 +197,11 @@ void Engine::configureBank(Bank& bank, int note, float pan)
     const float t60 = params_[Decay] * .001f * lerp(.62f, 1.38f, material);
     const float maxModHz = rate_ * (fmModes_ ? .045f : .14f);
     bank.modStep = std::min(root * params_[FmRatio], maxModHz) / rate_;
-    bank.tailFrames = static_cast<int>(rate_ * (1.75f * t60 + .30f));
+    float longest = 0.0f;
     bank.modes = 0;
 
     for (int i = 0; i < modeCount; ++i) {
-        const Mode mode = bodies[body][i];
+        const Mode mode = modes[i];
         const float harmonic = static_cast<float>(i + 1);
         float ratio = mode.ratio;
         if (i > 0) {
@@ -220,7 +223,9 @@ void Engine::configureBank(Bank& bank, int note, float pan)
         }
 
         const float height = std::sqrt(std::fabs(ratio - 1.0f));
-        const float lossRate = (1.0f + height * lerp(.17f, 1.80f, damping) * lerp(1.24f, .61f, material)) / t60;
+        const float lossRate = (1.0f + height * lerp(.17f, 1.80f, damping) * lerp(1.24f, .61f, material))
+                             / (t60 * mode.decay);
+        longest = std::max(longest, 1.0f / lossRate);
         const float radius = std::exp(-6.907755f * lossRate / rate_);
         bank.cosine[i] = radius * std::cos(tau * normalized);
         bank.sine[i] = radius * std::sin(tau * normalized);
@@ -245,6 +250,7 @@ void Engine::configureBank(Bank& bank, int note, float pan)
         bank.right[i] = gain * (1.0f + balance);
         bank.modes = i + 1;
     }
+    bank.tailFrames = static_cast<int>(rate_ * (1.75f * longest + .30f));
 }
 
 void Engine::configureVoice(Voice& voice)
@@ -308,6 +314,8 @@ void Engine::noteOn(int channel, int note, int velocity)
     voice.pulse = voice.burst = voice.fmEnvelope = 1.0f;
     configureBank(voice.bank, note, (eventCount_ & 1) ? -.28f : .28f);
     configureVoice(voice);
+    if (params_[Body] == Membrane && params_[Head] == TwinHead && exciter_ != Bow)
+        voice.tensionStep = .17f * voice.velocity * noteToHz(static_cast<float>(note) - params_[Size]) / rate_;
     voice.remaining = voice.bank.tailFrames;
 }
 
@@ -472,6 +480,17 @@ Engine::Stereo Engine::processVoice(Voice& voice) const
 {
     if (voice.note < 0)
         return {};
+    // Rotate the root before its usual lossy pole step to model the transient
+    // tension of a struck Twin head without changing the pole radius.
+    if (voice.tensionStep > 0.0f) {
+        const float s = sine(voice.tensionStep), c = sine(voice.tensionStep + .25f);
+        const float real = voice.bank.real[0];
+        voice.bank.real[0] = c * real - s * voice.bank.imag[0];
+        voice.bank.imag[0] = s * real + c * voice.bank.imag[0];
+        voice.tensionStep *= tensionLoss_;
+        if (voice.tensionStep < 1.0e-6f)
+            voice.tensionStep = 0.0f;
+    }
     Stereo sample = processBank(voice.bank, excitation(voice));
     sample.left += voice.fade.left;
     sample.right += voice.fade.right;

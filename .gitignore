@@ -5,6 +5,7 @@ __pycache__/
 *.dylib
 *.o
 *.png
+/docs/ui-drafts/toybox-assets/*.jpg
 *.so
 *.wav
 *.zip

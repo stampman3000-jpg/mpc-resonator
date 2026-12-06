@@ -17,7 +17,7 @@ SYNTH := $(BUILD)/resonator$(LIB_SUFFIX)
 INSERT := $(BUILD)/resonator-fx$(LIB_SUFFIX)
 ENGINE := $(BUILD)/dsp/Engine.o
 
-.PHONY: test bench renders ui plugin test-abi test-plugin sdk-check
+.PHONY: test bench renders ui toybox skin-params plugin test-abi test-plugin sdk-check
 test: $(BUILD)/test_engine
 	$(BUILD)/test_engine
 
@@ -27,10 +27,15 @@ bench: $(BUILD)/bench_engine
 renders: $(BUILD)/render_presets
 	$(BUILD)/render_presets docs/renders
 
-ui: plugin $(BUILD)/host_sim
+skin-params: plugin $(BUILD)/host_sim
 	$(BUILD)/host_sim $(SYNTH) dump >$(BUILD)/instrument.json
 	$(BUILD)/host_sim $(INSERT) dump >$(BUILD)/insert.json
+
+ui: skin-params
 	python3 tools/skins.py --sdk "$(MPC_SDK)" --instrument $(BUILD)/instrument.json --insert $(BUILD)/insert.json
+
+toybox: skin-params
+	python3 tools/toybox_skin.py --sdk "$(MPC_SDK)" --instrument $(BUILD)/instrument.json --insert $(BUILD)/insert.json
 
 plugin: sdk-check $(SYNTH) $(INSERT)
 

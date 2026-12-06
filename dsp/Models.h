@@ -7,6 +7,7 @@ namespace resonator {
 struct Mode {
     float ratio;
     float gain;
+    float decay = 1.0f;
 };
 
 using BodyModes = std::array<Mode, modeCount>;
@@ -37,6 +38,25 @@ inline constexpr std::array<BodyModes, 6> bodies {{
     {{{1, 1}, {2, .84f}, {3, .71f}, {4, .64f}, {5, .60f}, {6, .55f},
       {7, .49f}, {8, .46f}, {9, .43f}, {10, .40f}, {11, .38f}, {12, .36f},
       {13, .34f}, {14, .32f}, {15, .30f}, {16, .29f}}},
+}};
+
+inline constexpr std::array<BodyModes, HeadCount> heads {{
+    bodies[Membrane],
+    // Air-loaded kettle. The first four ratios follow the preferred diametric modes.
+    {{{1, .91f, .89f}, {1.5f, .98f, 1.12f}, {2, .74f, 1.05f}, {2.5f, .64f, .92f},
+      {3.03f, .40f, .71f}, {3.51f, .38f, .62f}, {3.91f, .28f, .46f}, {4.47f, .27f, .40f},
+      {4.92f, .22f, .34f}, {5.34f, .19f, .32f}, {5.76f, .18f, .29f}, {6.22f, .15f, .25f},
+      {6.62f, .14f, .23f}, {7.11f, .13f, .21f}, {7.60f, .11f, .19f}, {8.16f, .10f, .18f}}},
+    // The low pair gives the sense of a smaller resonant head behind the strike head.
+    {{{1, 1.18f, .66f}, {1.19f, .84f, .47f}, {1.76f, .52f, .39f}, {2.06f, .58f, .42f},
+      {2.58f, .43f, .34f}, {3.16f, .42f, .28f}, {3.51f, .37f, .25f}, {4.07f, .35f, .25f},
+      {4.83f, .29f, .22f}, {5.61f, .24f, .20f}, {6.43f, .21f, .18f}, {7.30f, .19f, .17f},
+      {8.41f, .16f, .15f}, {9.77f, .14f, .14f}, {11.2f, .12f, .12f}, {12.8f, .10f, .11f}}},
+    // A short shell/rim response with a dense, bright onset.
+    {{{1, .84f, .27f}, {1.64f, .61f, .32f}, {2.18f, .68f, .29f}, {2.88f, .82f, .25f},
+      {4.13f, 1.04f, .25f}, {5.22f, 1.16f, .21f}, {6.02f, 1.20f, .21f}, {7.40f, 1.09f, .20f},
+      {8.92f, 1.00f, .18f}, {10.5f, .99f, .17f}, {12.7f, .91f, .16f}, {15.2f, .86f, .15f},
+      {18.7f, .72f, .14f}, {22.5f, .59f, .13f}, {28.0f, .48f, .12f}, {34.2f, .35f, .11f}}},
 }};
 
 } // namespace resonator

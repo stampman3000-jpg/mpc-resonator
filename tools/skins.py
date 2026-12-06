@@ -18,7 +18,7 @@ PLAY = (
     ("Size", "Spread", "Tone", "Level"),
 )
 TRIM = (
-    ("Hardness", "Stiffness", "Vel to Hard", "Level"),
+    ("Head", "Hardness", "Stiffness", "Vel to Hard"),
     ("Material", "Decay", "Tone", "Drive"),
 )
 INSERT = (
@@ -163,7 +163,8 @@ def main():
     skin(ui, assets / "Resonator", "Resonator", (("PLAY", PLAY, PLAY_GROUPS), ("TRIM", TRIM, TRIM_GROUPS)),
          instrument, ("Decay", "Hardness", "Position", "FM Amount", "Body", "Exciter", "Damping", "Tone"),
          face_strip, body_strip)
-    skin(ui, assets / "ResonatorFX", "Resonator FX", (("INSERT", INSERT, INSERT_GROUPS),), insert,
+    fx_head = (("Head", "Body", "Decay", "Root Note"),)
+    skin(ui, assets / "ResonatorFX", "Resonator FX", (("INSERT", INSERT, INSERT_GROUPS), ("HEAD", fx_head, ("MEMBRANE",))), insert,
          ("Mix", "Decay", "Position", "FM Amount", "Body", "Damping", "Root Note", "Tone"), face_strip, body_strip)
 
 

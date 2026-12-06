@@ -5,9 +5,16 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 sdk="$(cd "${MPC_SDK:?Set MPC_SDK to the official Akai SDK checkout}" && pwd)"
 jobs="${JOBS:-4}"
+skin="${SKIN:-graphite}"
 armv7_image=arm32v7/gcc:11-bullseye
 arm64_image=arm64v8/gcc:12-bookworm
 cd "$root"
+
+case "$skin" in
+    graphite) ui_target=ui ;;
+    toybox) ui_target=toybox ;;
+    *) printf 'SKIN must be graphite or toybox.\n' >&2; exit 1 ;;
+esac
 
 container() {
     local platform="$1" image="$2"
@@ -18,7 +25,7 @@ container() {
         -w /work "$image" "$@"
 }
 
-make -j "$jobs" MPC_SDK="$sdk" test test-plugin ui renders build/native/bench_engine
+make -j "$jobs" MPC_SDK="$sdk" test test-plugin "$ui_target" renders build/native/bench_engine
 
 container linux/arm/v7 "$armv7_image" make -j "$jobs" BUILD=build/armv7 MPC_SDK=/sdk \
     'ARCH_FLAGS=-march=armv7-a -mtune=cortex-a17 -mfpu=neon-vfpv4 -mfloat-abi=hard' \
@@ -30,4 +37,4 @@ container linux/arm64 "$arm64_image" make -j "$jobs" BUILD=build/aarch64 MPC_SDK
 build/native/bench_engine | tee build/native/bench.txt
 container linux/arm/v7 "$armv7_image" ./build/armv7/bench_engine | tee build/armv7/bench.txt
 
-container linux/arm64 python:3.11-slim python3 tools/package_candidates.py /sdk
+container linux/arm64 python:3.11-slim python3 tools/package_candidates.py /sdk --skin "$skin"

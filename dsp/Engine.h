@@ -58,6 +58,7 @@ private:
         float bowRate = 0.0f;
         float fmCarrier = 0.0f;
         float fmStep = 0.0f;
+        float tensionStep = 0.0f;
         std::uint32_t random = 1;
         std::uint64_t started = 0;
         int remaining = 0;
@@ -85,6 +86,7 @@ private:
     float fmLoss_ = 0.0f;
     float pluckLoss_ = 0.0f;
     float bowRelease_ = 0.0f;
+    float tensionLoss_ = 0.0f;
     float fadeLoss_ = 0.0f;
     float smooth_ = 0.0f;
     float hpRate_ = 0.0f;

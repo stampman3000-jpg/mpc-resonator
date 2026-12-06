@@ -1,0 +1,233 @@
+"""Raster parts and faceplates for the wooden MPC skin studies."""
+
+from functools import lru_cache
+from math import cos, pi, sin
+from random import Random
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+
+from artwork import Panel, ROOT, SCALE, face, pixels
+
+
+SOURCES = ROOT / "docs/ui-drafts/toybox-assets"
+KEY_SIZE = (130, 111)
+KNOB_SIZE = (72, 66)
+FADER_SIZE = (120, 55)
+FADERS = {"Position", "FM Amount", "Spread", "Level", "Mix", "Drive"}
+
+COLORS = {
+    "D": ("plywood", "#564736", "#cfc1a7", "#1b322c", "#bdceac"),
+    "E": ("fine-grained-wood", "#201a17", "#6e5742", "#303731", "#dac2a0"),
+    "F": ("plywood", "#233441", "#7793a0", "#243d52", "#bce2dc"),
+}
+
+
+@lru_cache(maxsize=None)
+def texture(name):
+    path = SOURCES / (name + ".jpg")
+    if not path.is_file():
+        raise SystemExit(f"Missing {path}. See docs/ui-drafts/toybox-assets/README.md.")
+    with Image.open(path) as source:
+        return ImageOps.autocontrast(source.convert("L"), cutoff=2)
+
+
+def wood(p, box, name, dark, light, radius, turn=False):
+    x0, y0, x1, y1 = pixels(box)
+    size = (x1 - x0, y1 - y0)
+    grain = texture(name)
+    if turn:
+        grain = grain.transpose(Image.Transpose.ROTATE_90)
+    grain = ImageOps.fit(grain, size)
+    image = ImageOps.colorize(grain, dark, light).convert("RGBA")
+    mask = Image.new("L", size)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), radius * SCALE, fill=255)
+    p.image.paste(image, (x0, y0), mask)
+
+
+@lru_cache(maxsize=None)
+def handwriting(size):
+    marker = "/System/Library/Fonts/Supplemental/Marker Felt.ttc"
+    try:
+        return ImageFont.truetype(marker, size * SCALE)
+    except OSError:
+        return face(size, "Bold")
+
+
+def tape(p, label, cx, cy, width, height, size, angle=0, *, pen=False, paper="#e7dfcb", ink="#252b24"):
+    """A torn paper ticket held by two glossy strips with visible ends."""
+    margin = 17
+    w, h = width + margin * 2, height + 12
+    ticket = Panel((w, h))
+    cut = Random(label)
+    top = [(x, 5 + cut.randrange(4)) for x in range(margin, w - margin + 1, 6)]
+    bottom = [(x, h - 5 - cut.randrange(4)) for x in range(w - margin, margin - 1, -6)]
+    corners = top + bottom
+    ticket.draw.polygon([pixels(xy) for xy in corners], fill=paper)
+    ticket.line(top, "#f7efdc")
+    ticket.line(bottom, "#a69b82")
+    if pen:
+        ticket.draw.text(pixels((w / 2, h / 2 - 1)), label, font=handwriting(size), fill=ink, anchor="mm")
+    else:
+        ticket.text(label, w / 2, h / 2 - 1, size, ink, "Bold", "mm")
+
+    clear = Panel((w, h))
+    for edge, sign in ((margin, 1), (w - margin, -1)):
+        strip = [(edge - sign * 14, 3), (edge + sign * 16, 1),
+                 (edge + sign * 22, h - 4), (edge - sign * 8, h - 2)]
+        clear.draw.polygon([pixels(xy) for xy in strip], fill=(250, 245, 214, 83))
+        clear.line([strip[0], strip[1], strip[2]], (255, 255, 239, 160))
+        clear.line([strip[3], strip[0]], (103, 91, 75, 130))
+        clear.line([(edge - sign * 2, 7), (edge + sign * 4, h - 6)], (255, 255, 244, 105))
+    ticket.image.alpha_composite(clear.image)
+    turned = ticket.image.rotate(angle, expand=True, resample=Image.Resampling.BICUBIC)
+    x, y = pixels((cx, cy))
+    origin = (x - turned.width // 2, y - turned.height // 2)
+    shadow = Image.new("RGBA", turned.size, (27, 19, 12))
+    shadow.putalpha(turned.getchannel("A").filter(ImageFilter.GaussianBlur(3)).point(lambda a: a * 0.48))
+    p.image.alpha_composite(shadow, (origin[0] + 2, origin[1] + 5))
+    p.image.alpha_composite(turned, origin)
+
+
+def tray(p, box, felt):
+    x0, y0, x1, y1 = box
+    p.rect((x0, y0 + 4, x1, y1 + 5), "#2b231b", radius=15)
+    p.rect(box, "#382d25", "#634b35", radius=15, weight=2)
+    inner = (x0 + 5, y0 + 6, x1 - 5, y1 - 5)
+    p.rect(inner, felt, "#17231f", radius=10, weight=2)
+    p.line([(x0 + 14, y1 - 2), (x1 - 14, y1 - 2)], "#baa485")
+    p.line([(x0 + 16, y0 + 9), (x1 - 16, y0 + 9)], "#101f19")
+
+
+def case(draft, title):
+    name, shadow, light, _, _ = COLORS[draft]
+    p = Panel(color="#171a18")
+    wood(p, (11, 10, 1269, 616), name, shadow, light, 22, turn=draft != "E")
+    p.rect((11, 10, 1268, 615), None, "#554b3c" if draft != "F" else "#93abb2", radius=22, weight=2)
+    p.rect((20, 19, 1259, 607), None, "#372c25" if draft == "E" else "#a7997f", radius=17)
+    for x in (30, 1250):
+        for y in (30, 594):
+            p.screw(x, y, "#a49b83")
+    title_width = 370 if title.endswith("FX") else 322
+    tape(p, title.upper(), 223 if draft != "E" else 638, 62, title_width, 59, 45, 2 if draft == "D" else -2,
+         pen=True)
+    return p
+
+
+def shape_art(p, name, cx, cy, ink, edge):
+    if name == "Bar":
+        p.rect((cx - 34, cy - 14, cx + 34, cy + 13), ink, edge, radius=5)
+        p.line([(cx - 27, cy - 7), (cx + 28, cy - 7)], edge)
+    elif name == "Bell":
+        contour = [(cx + x, cy + y) for x, y in ((-32, 16), (-24, 8), (-19, -8), (-12, -16),
+                                                    (0, -20), (12, -16), (19, -8), (24, 8), (32, 16))]
+        p.draw.polygon([pixels(point) for point in contour], fill=ink)
+        p.line(contour + [contour[0]], edge, 2)
+        p.disk(cx, cy + 19, 4, edge)
+    elif name == "Plate":
+        contour = [(cx - 33, cy - 9), (cx + 10, cy - 19), (cx + 33, cy + 9), (cx - 9, cy + 19)]
+        p.draw.polygon([pixels(point) for point in contour], fill=ink)
+        p.line(contour + [contour[0]], edge, 2)
+        p.line([(cx - 21, cy - 5), (cx + 8, cy - 13)], edge)
+    elif name == "Membrane":
+        p.disk(cx, cy, 24, ink, edge)
+        p.disk(cx, cy, 18, None, edge)
+        for i in range(8):
+            ang = i * pi / 4
+            p.disk(cx + 22 * cos(ang), cy + 22 * sin(ang), 1.5, edge)
+    elif name == "Tube":
+        p.rect((cx - 28, cy - 13, cx + 28, cy + 13), ink, edge, radius=5)
+        p.arc(cx + 25, cy, 12, 95, 266, edge, 2)
+        p.line([(cx - 20, cy - 6), (cx + 17, cy - 6)], edge)
+    else:
+        p.disk(cx - 31, cy, 5, ink, edge)
+        p.disk(cx + 31, cy, 5, ink, edge)
+        p.line([(cx - 30, cy), (cx, cy - 12), (cx + 30, cy)], edge, 2)
+        p.line([(cx - 30, cy), (cx + 30, cy)], ink, 2)
+
+
+BODY_COLORS = ("#6f5558", "#a8754d", "#4c6969", "#8b594f", "#586a4c", "#45576d")
+
+
+def key_tile(draft, name, index, on):
+    p = Panel(KEY_SIZE)
+    name_wood, _, _, _, accent = COLORS[draft]
+    p.rect((3, 7, 128, 109), "#101f18", radius=9)
+    wood(p, (4, 3, 126, 103), name_wood, "#5f482e", "#c4b08a", 8)
+    p.rect((4, 3, 125, 102), None, accent if on else "#b09b79", radius=8, weight=2)
+    p.rect((11, 10, 119, 94), (48, 44, 30, 55) if not on else (255, 244, 207, 48), radius=6)
+    if (SOURCES / "shapes-atlas.png").is_file():
+        paste_part(p, atlas_part("shapes-atlas.png", index), 65, 43, 83, 58, -34 if name == "Plate" else 0)
+    else:
+        shape_art(p, name, 65, 46, BODY_COLORS[index], "#362e27")
+    p.rect((16, 76, 114, 94), "#d5deb9" if on else "#dbcdb4", radius=2)
+    p.text(name.upper(), 65, 84, 15, "#142d23" if on else "#30291e", "Bold", "mm")
+    if on:
+        p.disk(113, 14, 3.3, "#e0ecc5")
+    return p.result()
+
+
+@lru_cache(maxsize=None)
+def hardware(index):
+    path = SOURCES / "hardware-atlas.png"
+    if not path.is_file():
+        fallback = Panel((100, 100))
+        colors = ("#345247", "#8d433c", "#e1d7c2", "#e5dfd2", "#625544", "#5f7884")
+        if index == 3:
+            fallback.rect((22, 10, 78, 90), colors[index], "#968771", radius=10)
+        else:
+            wood(fallback, (8, 8, 92, 92), "plywood", "#392d21", colors[index], 42)
+        fallback.line([(50, 18), (50, 43)], "#3e382f" if index in (2, 3) else "#f0ebd9", 4)
+        return fallback.result()
+    return atlas_part(path.name, index)
+
+
+@lru_cache(maxsize=None)
+def atlas_part(filename, index):
+    with Image.open(SOURCES / filename) as atlas:
+        width, height = atlas.width // 3, atlas.height // 2
+        x, y = index % 3 * width, index // 3 * height
+        cell = atlas.crop((x, y, x + width, y + height))
+    alpha = cell.getchannel("A")
+    box = alpha.point(lambda a: 255 if a >= 130 else 0).getbbox()
+    cell.putalpha(alpha.point(lambda a: max(0, min(255, int((a - 50) * 1.42)))))
+    return cell.crop(box)
+
+
+def paste_part(p, part, cx, cy, width, height, rotation=0):
+    sprite = ImageOps.contain(part, pixels((width, height)), Image.Resampling.LANCZOS)
+    sprite = sprite.rotate(rotation, resample=Image.Resampling.BICUBIC, expand=True)
+    x, y = pixels((cx, cy))
+    origin = (x - sprite.width // 2, y - sprite.height // 2)
+    shadow = Image.new("RGBA", sprite.size, "#21170d")
+    shadow.putalpha(sprite.getchannel("A").point(lambda a: a * .71))
+    p.image.alpha_composite(shadow, (origin[0] + 1, origin[1] + 3))
+    p.image.alpha_composite(sprite, origin)
+
+
+def dial(draft, value):
+    p = Panel(KNOB_SIZE)
+    _, _, _, _, accent = COLORS[draft]
+    cx, cy = 36, 33
+    p.disk(cx, cy + 1, 29, "#1c2a24", "#929272")
+    for i in range(9):
+        angle = (141 + 258 * i / 8) * pi / 180
+        dot = accent if i / 8 <= value else "#566e5d"
+        p.line([(cx + r * cos(angle), cy + r * sin(angle)) for r in (26, 29)], dot)
+    paste_part(p, hardware({"D": 0, "E": 4, "F": 2}[draft]), cx, cy - 1, 47, 47, 130 - 260 * value)
+    return p.result()
+
+
+def fader(draft, value):
+    p = Panel(FADER_SIZE)
+    _, _, _, _, accent = COLORS[draft]
+    p.rect((7, 18, 113, 37), "#161c17", "#99916f", radius=7)
+    p.line([(15, 27), (105, 27)], "#546e58", 3)
+    p.line([(15, 27), (15 + 90 * value, 27)], accent, 2)
+    for x in range(14, 108, 15):
+        p.line([(x, 14), (x, 10)], "#c2c1a5")
+    paste_part(p, hardware(1 if draft == "D" else 3), 16 + 88 * value, 27, 27, 33)
+    return p.result()
+
+
+def paste(p, bitmap, x, y):
+    p.image.alpha_composite(bitmap.resize(pixels(bitmap.size), Image.Resampling.LANCZOS), pixels((x, y)))

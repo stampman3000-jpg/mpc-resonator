@@ -52,6 +52,7 @@ void stableAtExtremes()
                         params[i] = parameterInfo[i].max;
                     params[Body] = static_cast<float>(body);
                     params[Exciter] = static_cast<float>(source);
+                    params[Head] = static_cast<float>(source);
                     params[FmTarget] = target;
                     params[Tone] = std::numeric_limits<float>::quiet_NaN();
                     synth.setParameters(params);
@@ -235,6 +236,43 @@ void modulationAndVelocity()
     require(hard > 1.25 * felt, "velocity increases upper partials as well as amplitude");
 }
 
+void membraneHeads()
+{
+    constexpr int rate = 48000;
+    Engine synth;
+    auto params = defaultParameters();
+    params[Body] = Membrane;
+    params[Decay] = 510;
+    params[Material] = 61;
+    params[Position] = 9;
+    params[Damping] = 29;
+    params[Inharmonicity] = 31;
+    params[Stiffness] = 95;
+    params[FmAmount] = params[Drive] = 0;
+
+    std::array<std::vector<float>, HeadCount> heads;
+    for (int i = 0; i < HeadCount; ++i) {
+        params[Head] = static_cast<float>(i);
+        heads[i].resize(10000);
+        synth.setParameters(params);
+        synth.reset();
+        synth.noteOn(0, 48, 116);
+        synth.render(heads[i].data(), nullptr, static_cast<int>(heads[i].size()));
+        require(peak(heads[i]) > .08f, "each membrane shape has an audible strike");
+    }
+    auto tail = [](const std::vector<float>& audio) {
+        double energy = 0;
+        for (auto i = audio.begin() + 6000; i != audio.end(); ++i)
+            energy += *i * *i;
+        return energy;
+    };
+    const float tonic = noteToHz(48);
+    require(tail(heads[DryHead]) < .02 * tail(heads[OpenHead]), "dry head has a shorter ring than the open head");
+    require(tail(heads[TwinHead]) < .8 * tail(heads[OpenHead]), "twin head settles faster than the open head");
+    require(magnitude(heads[KettleHead], rate, 1.5 * tonic) > 2 * magnitude(heads[OpenHead], rate, 1.5 * tonic),
+            "kettle emphasises the 3:2 mode");
+}
+
 void stealing()
 {
     Engine synth;
@@ -309,8 +347,9 @@ int main()
     tuning();
     insertTuningAndDry();
     modulationAndVelocity();
+    membraneHeads();
     stealing();
     tailsAndDenormals();
     deterministic();
-    std::cout << "PASS: extremes, pitch, FM sidebands, velocity, insert mix and tuning, steals, denormals, determinism\n";
+    std::cout << "PASS: extremes, pitch, FM sidebands, velocity, membrane heads, insert mix and tuning, steals, denormals, determinism\n";
 }

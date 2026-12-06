@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate the two local builds and zip the instrument and insert per architecture."""
 
+import argparse
 import json
 from pathlib import Path
 import shutil
@@ -16,7 +17,7 @@ ARCHES = {"armv7": ("file32", "pluginList-arm"), "aarch64": ("file64", "pluginLi
 PLUGINS = {"Resonator": "instrument", "ResonatorFX": "insert"}
 
 
-def stage(sdk, directory, plugin, dump):
+def stage(sdk, directory, plugin, dump, skin_dir):
     manifest_source = ROOT / f"plugin/{plugin}/plugin.json"
     config = json.loads(manifest_source.read_text())
     folder = directory / f"{config['manufacturer']} - VST - {config['name']}"
@@ -25,7 +26,7 @@ def stage(sdk, directory, plugin, dump):
     for arch, (key, _) in ARCHES.items():
         filename = Path(config[key])
         shutil.copy2(ROOT / "build" / arch / filename.name, folder / filename)
-    shutil.copytree(ROOT / "build/skins" / plugin, folder / "Plugin Skins")
+    shutil.copytree(skin_dir / plugin, folder / "Plugin Skins")
     for name in ("LICENSE", "NOTICE.md"):
         shutil.copy2(ROOT / name, folder / name)
     (folder / "licenses").mkdir()
@@ -54,11 +55,12 @@ def registration(root, folder, config, binary):
     })
 
 
-def package(folders, arch, destination):
+def package(folders, arch, destination, skin):
     key, list_name = ARCHES[arch]
     plugin_list = ET.Element(list_name)
     version = folders[0][1]["version"]
-    zip_path = destination / f"resonator-{version}-candidate-mpc-{arch}.zip"
+    variant = "-toybox" if skin == "toybox" else ""
+    zip_path = destination / f"resonator-{version}{variant}-candidate-mpc-{arch}.zip"
     with ZipFile(zip_path, "w", ZIP_DEFLATED, compresslevel=9) as archive:
         for folder, config in folders:
             binary = config[key]
@@ -103,15 +105,18 @@ actual absolute drive path. Preserve existing entries and settings.
 
 
 def main():
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: package_candidates.py MPC_SDK")
-    sdk = Path(sys.argv[1]).resolve()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("sdk", type=Path)
+    parser.add_argument("--skin", choices=("graphite", "toybox"), default="graphite")
+    args = parser.parse_args()
+    sdk = args.sdk.resolve()
+    skin_dir = ROOT / "build" / ("skins-toybox" if args.skin == "toybox" else "skins")
     out = ROOT / "dist"
     out.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="candidate-", dir=ROOT / "build") as temporary:
-        folders = [stage(sdk, Path(temporary), plugin, dump) for plugin, dump in PLUGINS.items()]
+        folders = [stage(sdk, Path(temporary), plugin, dump, skin_dir) for plugin, dump in PLUGINS.items()]
         for arch in ARCHES:
-            package(folders, arch, out)
+            package(folders, arch, out, args.skin)
 
 
 if __name__ == "__main__":

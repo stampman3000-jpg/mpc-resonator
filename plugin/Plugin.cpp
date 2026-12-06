@@ -3,6 +3,7 @@
 #include "mpc_plugin.h"
 
 #include <algorithm>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -25,7 +26,7 @@ mpc::PluginInfo pluginInfo()
     info.name = insert ? "Resonator FX" : "Resonator";
     info.vendor = "Stampman3000";
     info.uniqueId = insert ? MPC_FOURCC('R', 's', 'n', 'F') : MPC_FOURCC('R', 's', 'n', '1');
-    info.version = 100;
+    info.version = 200;
     info.isInstrument = !insert;
     info.numInputs = insert ? 2 : 0;
     info.numOutputs = 2;
@@ -45,6 +46,7 @@ mpc::Param registerParam(std::size_t id, float initial)
     case Exciter: return mpc::choiceParam(info.id, info.name, {"Mallet", "Noise", "Pluck", "Bow"});
     case FmTarget: return mpc::choiceParam(info.id, info.name, {"Exciter", "Modes"}, static_cast<int>(initial));
     case Follow: return mpc::choiceParam(info.id, info.name, {"Fixed", "MIDI"}, static_cast<int>(initial));
+    case Head: return mpc::choiceParam(info.id, info.name, {headNames.begin(), headNames.end()}, static_cast<int>(initial));
     default: break;
     }
     switch (info.kind) {
@@ -134,6 +136,37 @@ private:
     Engine engine_;
 };
 
+VstIntPtr dispatch(AEffect* effect, VstInt32 opcode, VstInt32 index, VstIntPtr size, void* data, float option)
+{
+    // SDK chunks store stable IDs. A 0.1 chunk has all parameters except the last one, Head.
+    const auto* bytes = static_cast<const unsigned char*>(data);
+    const bool legacy = opcode == effSetChunk && size >= 12 && bytes && std::memcmp(bytes, "MPCP", 4) == 0
+                     && bytes[8] == effect->numParams - 1 && bytes[9] == 0 && bytes[10] == 0 && bytes[11] == 0;
+    if (!legacy)
+        return mpc::detail::dispatcher(effect, opcode, index, size, data, option);
+
+    auto* plugin = static_cast<ResonatorPlugin*>(effect->object);
+    const int head = effect->numParams - 1;
+    const float previous = plugin->getNormalised(head);
+    plugin->setNormalised(head, 0.0f);
+    const auto loaded = mpc::detail::dispatcher(effect, opcode, index, size, data, option);
+    if (loaded == 0)
+        plugin->setNormalised(head, previous);
+    return loaded;
+}
+
 } // namespace
 
-MPC_PLUGIN_ENTRY(ResonatorPlugin)
+extern "C" MPC_EXPORT AEffect* VSTPluginMain(audioMasterCallback host)
+{
+    if (host && !host(nullptr, audioMasterVersion, 0, 0, nullptr, 0.0f))
+        return nullptr;
+    AEffect* effect = mpc::detail::createEffect(new ResonatorPlugin(), host);
+    if (effect)
+        effect->dispatcher = &dispatch;
+    return effect;
+}
+
+#if defined(__APPLE__)
+extern "C" MPC_EXPORT AEffect* main_macho(audioMasterCallback host) { return VSTPluginMain(host); }
+#endif
