@@ -7,7 +7,8 @@ from pathlib import Path
 import sys
 
 from skins import argb, bounds, handle, image_strip, qlinks, read_params
-from woodwork import COLORS, FADERS, FADER_SIZE, KEY_SIZE, KNOB_SIZE, ROOT, case, dial, fader, key_tile, paste, tape, tray
+from woodwork import (COLORS, FADERS, FADER_SIZE, KEY_SIZE, KNOB_SIZE, LID_PRINT, ROOT,
+                      case, dial, fader, key_tile, lid_heading, paste, tape, tray)
 
 
 PLAY = (
@@ -91,16 +92,22 @@ def plate(draft, title, rows, groups):
     else:
         tray(p, (35, 105, 801, 590), felt)
         tray(p, (830, 116, 1246, 590), "#263740")
-        tape(p, "PICK A SHAPE", 1041, 123, 186, 36, 25, 3, pen=True)
-        tape(p, "RING", 112, 174, 98, 39, 28, -5, pen=True)
+        lid_heading(p, "Body", 1039, 133, 25)
+        lid_heading(p, "Ring", 134, 161, 29)
+        p.line([(113, 185), (155, 185)], "#b3936f")
         for y in (230, 345, 460):
             p.line([(56, y), (783, y)], "#526c7b")
     for i, (name, x, y, w, h) in enumerate(controls(draft, rows)):
         caption = "MEMBRANE HEAD" if name == "Head" else name.upper()
-        ticket_width = min(w - 24, max(78, len(caption) * 7 + 30))
-        tape(p, caption, x + w / 2, y + 11, ticket_width, 22, 12 if name == "Head" else 14, (-3, 1, 2, 0, -1)[i % 5],
-             paper="#e4dcc4" if draft != "F" else "#dce6dc")
-        p.rect((x + w / 2 - 43, y + h - 30, x + w / 2 + 43, y + h - 7), "#152720", "#526552", radius=4)
+        if draft == "F":
+            p.text(caption, x + w / 2, y + 10, 16, LID_PRINT, "Bold", "mm")
+            well, edge = "#162a35", "#5f7480"
+        else:
+            ticket_width = min(w - 24, max(78, len(caption) * 7 + 30))
+            tape(p, caption, x + w / 2, y + 11, ticket_width, 22, 12 if name == "Head" else 14,
+                 (-3, 1, 2, 0, -1)[i % 5], paper="#e4dcc4")
+            well, edge = "#152720", "#526552"
+        p.rect((x + w / 2 - 43, y + h - 30, x + w / 2 + 43, y + h - 7), well, edge, radius=4)
     return p
 
 

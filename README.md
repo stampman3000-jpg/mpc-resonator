@@ -1,4 +1,4 @@
-# Resonator 0.2.0
+# Resonator 0.2.1
 
 An MPC instrument and stereo insert by Stampman3000. Six resonant bodies turn mallets, noise, plucks and sustained bow noise into pitched percussion and textures. The instrument has eight voices with up to 16 modes each. The bank includes 20 instrument patches and four insert patches.
 

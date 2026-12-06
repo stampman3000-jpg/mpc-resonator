@@ -5,12 +5,14 @@ These local raster inputs supply the wooden studies and the working Toybox skin.
 - [Plywood diffuse](plywood.jpg) by Rob Tuytel, CC0. [Poly Haven asset](https://polyhaven.com/a/plywood)
 - [Fine Grained Wood diffuse](fine-grained-wood.jpg) by Rob Tuytel, CC0. [Poly Haven asset](https://polyhaven.com/a/fine_grained_wood)
 - [Hardware atlas](hardware-atlas.png) and [body-shape atlas](shapes-atlas.png), created with built-in ImageGen. The renderer crops the objects and makes the transparent control frames and selected/unselected keys.
+- [Fraunces](fraunces.ttf), an optional font input for Painted Lid's wordmark and section headings. [Google Fonts](https://github.com/google/fonts/tree/main/ofl/fraunces) · [SIL Open Font License](https://github.com/google/fonts/blob/main/ofl/fraunces/OFL.txt)
 
-## Web texture URLs
+## Texture and font downloads
 
 ```sh
 curl -fL https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plywood/plywood_diff_1k.jpg -o plywood.jpg
 curl -fL https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fine_grained_wood/fine_grained_wood_col_1k.jpg -o fine-grained-wood.jpg
+curl -fL 'https://raw.githubusercontent.com/google/fonts/main/ofl/fraunces/Fraunces%5BSOFT%2CWONK%2Copsz%2Cwght%5D.ttf' -o fraunces.ttf
 ```
 
 ## ImageGen prompts

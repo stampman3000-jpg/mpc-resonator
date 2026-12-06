@@ -26,7 +26,7 @@ mpc::PluginInfo pluginInfo()
     info.name = insert ? "Resonator FX" : "Resonator";
     info.vendor = "Stampman3000";
     info.uniqueId = insert ? MPC_FOURCC('R', 's', 'n', 'F') : MPC_FOURCC('R', 's', 'n', '1');
-    info.version = 200;
+    info.version = 201;
     info.isInstrument = !insert;
     info.numInputs = insert ? 2 : 0;
     info.numOutputs = 2;

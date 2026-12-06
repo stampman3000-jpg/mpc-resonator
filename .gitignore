@@ -6,6 +6,7 @@ __pycache__/
 *.o
 *.png
 /docs/ui-drafts/toybox-assets/*.jpg
+/docs/ui-drafts/toybox-assets/*.ttf
 *.so
 *.wav
 *.zip

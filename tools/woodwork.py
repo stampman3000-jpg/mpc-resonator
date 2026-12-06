@@ -14,11 +14,12 @@ KEY_SIZE = (130, 111)
 KNOB_SIZE = (72, 66)
 FADER_SIZE = (120, 55)
 FADERS = {"Position", "FM Amount", "Spread", "Level", "Mix", "Drive"}
+LID_PRINT = "#f2e4c6"
 
 COLORS = {
     "D": ("plywood", "#564736", "#cfc1a7", "#1b322c", "#bdceac"),
     "E": ("fine-grained-wood", "#201a17", "#6e5742", "#303731", "#dac2a0"),
-    "F": ("fine-grained-wood", "#3d2a20", "#987859", "#243d52", "#bce2dc"),
+    "F": ("fine-grained-wood", "#3d2a20", "#987859", "#243d52", LID_PRINT),
 }
 
 
@@ -51,6 +52,21 @@ def handwriting(size):
         return ImageFont.truetype(marker, size * SCALE)
     except OSError:
         return face(size, "Bold")
+
+
+@lru_cache(maxsize=None)
+def lid_face(size):
+    source = SOURCES / "fraunces.ttf"
+    if not source.is_file():
+        return face(size, "Bold")
+    font = ImageFont.truetype(source, size * SCALE)
+    settings = {b"Optical Size": 20, b"Weight": 720, b"Softness": 75, b"Wonky": 1}
+    font.set_variation_by_axes([settings[axis["name"]] for axis in font.get_variation_axes()])
+    return font
+
+
+def lid_heading(p, text, x, y, size, anchor="mm"):
+    p.draw.text(pixels((x, y)), text, font=lid_face(size), fill=LID_PRINT, anchor=anchor)
 
 
 def tape(p, label, cx, cy, width, height, size, angle=0, *, pen=False, paper="#e7dfcb", ink="#252b24"):
@@ -110,9 +126,15 @@ def case(draft, title):
     for x in (30, 1250):
         for y in (30, 594):
             p.screw(x, y, "#a49b83")
-    title_width = 370 if title.endswith("FX") else 322
-    tape(p, title.upper(), 223 if draft != "E" else 638, 62, title_width, 59, 45, 2 if draft == "D" else -2,
-         pen=True)
+    if draft == "F":
+        right = round(75 + lid_face(51).getlength(title) / SCALE + 24)
+        p.rect((52, 31, right + 1, 94), "#3c2c21", radius=6)
+        p.rect((52, 28, right, 90), "#202c32", "#b89970", radius=5)
+        lid_heading(p, title, 75, 57, 51, "lm")
+    else:
+        title_width = 370 if title.endswith("FX") else 322
+        tape(p, title.upper(), 223 if draft != "E" else 638, 62, title_width, 59, 45, 2 if draft == "D" else -2,
+             pen=True)
     return p
 
 
