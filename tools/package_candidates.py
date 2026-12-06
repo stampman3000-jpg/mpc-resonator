@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from textwrap import fill
 from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -77,6 +78,8 @@ def package(folder, config, arch, destination, skin):
         ET.indent(plugin_list, space="    ")
         archive.writestr(f"{list_name}.xml", ET.tostring(plugin_list, encoding="utf-8", xml_declaration=True))
         archive.writestr("INSTALL.txt", f"""{config['name']} {version} MPC instrument candidate ({arch})
+
+{fill(config['description'], width=76)}
 
 Copy the {folder.name} folder into VST2 Plugins on your drive.
 

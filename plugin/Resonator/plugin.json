@@ -8,7 +8,7 @@
   "category": "Synth",
   "numInputs": 0,
   "numOutputs": 2,
-  "description": "Eight voices of modal percussion with FM excitation and resonator modulation.",
+  "description": "Resonator is a physical-modelling toy box for MPC. Strike, pluck and bow resonant bodies, then bend the sound with FM.",
   "file32": "VST/resonator-arm32.so",
   "file64": "VST/resonator-arm64.so",
   "license": "MIT"

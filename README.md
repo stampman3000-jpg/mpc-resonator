@@ -1,6 +1,8 @@
 # Resonator 1.0.0
 
-An MPC instrument by Stampman3000. Six resonant bodies turn mallets, noise, plucks and sustained bow noise into pitched percussion and textures. Resonator has eight voices with up to 16 modes each and includes 20 factory patches.
+Resonator is a physical-modelling toy box for MPC. Strike, pluck and bow resonant bodies, then bend the sound with FM.
+
+Built by Stampman3000, Resonator has six body models, eight voices with up to 16 modes each, and 20 factory patches.
 
 ## Play
 
