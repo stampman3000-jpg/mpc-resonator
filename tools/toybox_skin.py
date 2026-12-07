@@ -8,7 +8,7 @@ import sys
 
 from skins import argb, bounds, handle, image_strip, qlinks, read_params
 from woodwork import (COLORS, FADERS, FADER_SIZE, KEY_SIZE, KNOB_SIZE, LID_PRINT, ROOT,
-                      case, dial, fader, key_tile, lid_heading, paste, tape, tray)
+                      case, dial, fader, key_tile, lid_heading, paste, tape, tray, write_sounds_tile)
 
 
 PLAY = (
@@ -172,6 +172,7 @@ def skin(ui, directory, draft, title, pages, parameters, quick):
     obj = ui.obj
     choice = parameters["Body"]["choices"]
     assets(directory, draft, choice)
+    write_sounds_tile(directory)
     body = body_bounds(draft)
     definitions = {
         "shape keys": body_control(ui, draft, choice, body),

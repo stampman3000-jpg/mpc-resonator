@@ -9,6 +9,7 @@ import sys
 from PIL import Image
 
 from artwork import DIAL, GRAPH, PALETTES, ROOT, artwork_b, body_graph, draw_preview, encoder, row_layout
+from woodwork import write_sounds_tile
 
 
 PLAY = (
@@ -87,6 +88,7 @@ def qlinks(ui, tabs, parameters, quick, variant):
 
 def skin(ui, directory, title, tabs, parameters, quick, face_strip, body_strip):
     directory.mkdir(parents=True, exist_ok=True)
+    write_sounds_tile(directory)
     (directory / "encoder.png").write_bytes(face_strip)
     (directory / "body-modes.png").write_bytes(body_strip)
     obj = ui.obj

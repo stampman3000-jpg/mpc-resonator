@@ -255,3 +255,31 @@ def fader(draft, value):
 
 def paste(p, bitmap, x, y):
     p.image.alpha_composite(bitmap.resize(pixels(bitmap.size), Image.Resampling.LANCZOS), pixels((x, y)))
+
+
+def write_sounds_tile(skin):
+    """Use the Painted Lid wordmark and materials in the instrument browser."""
+    grain, dark, light, blue, cream = COLORS["F"]
+    p = Panel((270, 110), "#171a18")
+    case_bounds = (1, 1, 269, 109)
+    if (SOURCES / f"{grain}.jpg").is_file():
+        wood(p, case_bounds, grain, dark, light, 9, turn=True)
+    else:
+        p.metal(case_bounds, light, dark, 9, seed=9)
+    p.rect((5, 5, 264, 104), None, "#a7997f", radius=7)
+    tray(p, (12, 12, 257, 94), blue)
+    lid_heading(p, "Resonator", 25, 48, 29, "lm")
+    p.text("PHYSICAL MODELLING", 27, 72, 10, cream, "Bold")
+
+    p.rect((190, 27, 242, 80), "#263740", "#b89970", radius=6)
+    atlas = "shapes-atlas.png"
+    if (SOURCES / atlas).is_file():
+        paste_part(p, atlas_part(atlas, 3), 216, 53, 41, 41)
+    else:
+        shape = Panel((60, 60))
+        shape_art(shape, "Membrane", 30, 30, "#c5aa7c", "#674b33")
+        paste_part(p, shape.image, 216, 53, 48, 48)
+
+    images = skin / "browser_images"
+    images.mkdir(parents=True, exist_ok=True)
+    p.result().convert("RGB").save(images / "soundsmode.png", optimize=True)
