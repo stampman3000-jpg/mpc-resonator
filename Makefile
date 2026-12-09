@@ -11,6 +11,7 @@ else
 LIB_SUFFIX ?= .so
 SHARED := -shared -Wl,--no-undefined -Wl,--gc-sections -Wl,--exclude-libs,ALL \
           -Wl,--version-script,$(MPC_SDK)/tools/exports.map -static-libstdc++ -static-libgcc
+LDLIBS += -ldl
 endif
 
 SYNTH := $(BUILD)/resonator$(LIB_SUFFIX)
@@ -38,7 +39,7 @@ toybox painted-lid: skin-params
 plugin: sdk-check $(SYNTH)
 
 test-abi: plugin $(BUILD)/test_plugin
-	$(BUILD)/test_plugin $(SYNTH)
+	$(BUILD)/test_plugin $(SYNTH) tests/fixtures
 
 test-plugin: test-abi $(BUILD)/host_sim
 	$(BUILD)/host_sim $(SYNTH) test --notes 48,55,60 --block 256 --playing
@@ -51,8 +52,8 @@ $(BUILD)/plugin/Plugin.o: plugin/Plugin.cpp | sdk-check
 	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -isystem "$(MPC_SDK)/framework" -c $< -o $@
 
-$(SYNTH): $(ENGINE) $(BUILD)/plugin/Plugin.o
-	$(CXX) $(ARCH_FLAGS) $(LDFLAGS) $(SHARED) $^ -o $@
+$(SYNTH): $(ENGINE) $(BUILD)/plugin/Plugin.o $(BUILD)/plugin/BankLoader.o
+	$(CXX) $(ARCH_FLAGS) $(LDFLAGS) $(SHARED) $^ $(LDLIBS) -o $@
 
 $(BUILD)/%.o: %.cpp
 	@mkdir -p $(@D)
@@ -67,7 +68,7 @@ $(BUILD)/bench_engine: $(ENGINE) $(BUILD)/tests/bench_engine.o
 $(BUILD)/render_presets: $(ENGINE) $(BUILD)/tools/render_presets.o
 	$(CXX) $(ARCH_FLAGS) $(LDFLAGS) $^ -o $@
 
-$(BUILD)/test_plugin: tests/test_plugin.cpp dsp/Parameters.h | sdk-check
+$(BUILD)/test_plugin: tests/test_plugin.cpp dsp/Parameters.h dsp/Presets.h | sdk-check
 	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -isystem "$(MPC_SDK)/framework" $(LDFLAGS) $< -ldl -o $@
 
@@ -76,6 +77,6 @@ $(BUILD)/host_sim: $(MPC_SDK)/tools/host-sim/host_sim.cpp | sdk-check
 	$(CXX) -std=c++17 -O2 $(ARCH_FLAGS) $< -ldl -pthread -o $@
 
 -include $(ENGINE:.o=.d)
--include $(BUILD)/plugin/Plugin.d
+-include $(BUILD)/plugin/Plugin.d $(BUILD)/plugin/BankLoader.d
 -include $(BUILD)/tests/test_engine.d $(BUILD)/tests/bench_engine.d $(BUILD)/tests/test_plugin.d
 -include $(BUILD)/tools/render_presets.d

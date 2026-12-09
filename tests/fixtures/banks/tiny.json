@@ -1,0 +1,10 @@
+{
+  "title": "Pencil Case",
+  "base": {"spread": 12, "decay": 1234},
+  "candidates": [
+    {"name": "Spare", "pick": false, "params": {"level": 99}},
+    {"name": "Paper Bell", "category": "Bell", "pick": true,
+     "params": {"level": 35, "head": 99, "drive": -2, "unknown": 1}},
+    {"name": "Invalid", "pick": true, "params": []}
+  ]
+}

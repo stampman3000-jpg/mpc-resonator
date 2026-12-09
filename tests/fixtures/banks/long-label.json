@@ -1,0 +1,7 @@
+{
+  "pack": "Fixture",
+  "presets": [
+    {"name": "12345678901234567\u00e9Z", "category": "Playful", "params": {"level": 22}},
+    {"name": "Skipped", "pick": false, "params": {"level": 99}}
+  ]
+}
