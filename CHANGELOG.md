@@ -5,7 +5,8 @@
 - Load JSON expansion presets after the 20 factory programs, with category labels in the MPC preset picker.
 - Protect loaded Sounds presets and saved state from the browser's immediate program selection.
 - Reduce ARM instruction counts by caching parameter conversions and shared pole calculations, simplifying bounded phase lookups, and clearing settled silent blocks directly. The float output matches 1.0.0 in local ARM comparisons.
-- Provide separate Gen1 and Gen2 test zips with the Painted Lid skin and Sounds-tab tile.
+- Provide separate Gen1 and Gen2 zips with the Painted Lid skin and Sounds-tab tile.
+- The MPC Sounds browser can show stale or missing preset names and may load the factory preset in that slot. Load expansion presets from Resonator's own preset list instead.
 
 ## 1.0.0
 

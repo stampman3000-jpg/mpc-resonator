@@ -15,12 +15,12 @@ Built by Stampman3000, Resonator has six body models, eight voices with up to 16
 
 ## Install
 
-For the **1.1.0 test build**, choose the zip for your MPC. On MPC OS 3.10.1 or later, turn on **Enable Enhancements** and **External Plugin Support** in **Preferences → Enhancements**. Copy the `Stampman3000 - VST - Resonator` folder from the zip into `VST2 Plugins` at the root of your drive. Open Resonator as an external instrument.
+For **1.1.0**, choose the zip for your MPC. On MPC OS 3.10.1 or later, turn on **Enable Enhancements** and **External Plugin Support** in **Preferences → Enhancements**. Copy the `Stampman3000 - VST - Resonator` folder from the zip into `VST2 Plugins` at the root of your drive. Open Resonator as an external instrument. [Resonator 1.1.0](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.1.0)
 
 - **Gen1** uses `Resonator-1.1.0-mpc-armv7.zip`.
 - **Gen2** uses `Resonator-1.1.0-mpc-aarch64.zip`.
 
-The catalogue lists the published 1.0.0 build. That archive includes a `portable/` folder and its own install instructions. [Resonator catalogue page](https://open-mpc.github.io/p/resonator.html) · [Resonator 1.0.0](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.0.0)
+The 1.0.0 archives include a `portable/` folder and their own install instructions. [Resonator catalogue page](https://open-mpc.github.io/p/resonator.html) · [Resonator 1.0.0](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.0.0)
 
 ## Expansion packs
 
@@ -28,11 +28,13 @@ The catalogue lists the published 1.0.0 build. That archive includes a `portable
 2. Open a fresh Resonator instance after installing or editing a bank. Expansion presets appear after the 20 factory patches in the MPC preset picker. Category labels use the form `Cat: Name`, shortened to fit.
 3. A bank can contain a `presets` array or a `candidates` array, with an optional shared `base`. Individual JSON presets also work. Use Resonator's parameter IDs and plain values in each `params` object, such as milliseconds for `decay` and percent for `level`. [Example bank](tests/fixtures/banks/tiny.json) · [Parameter IDs](dsp/Parameters.h)
 
+The MPC Sounds browser can show stale or missing preset names and may load the factory preset in that slot. Load expansion presets from Resonator's own preset list instead.
+
 Load individual `.xpl` presets through the MPC Sounds browser. Resonator gives a loaded state 500 ms before accepting another program selection, so the browser's follow-up message preserves the saved sound.
 
 ## Compatibility
 
-The 1.0.0 release was tested on a Gen1 **MPC One running MPC OS 3.10.1.12**. Both 1.1.0 test builds passed local ARM checks. Hardware testing is pending. [Release hardware notes](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.0.0)
+Resonator 1.1.0 was tested on a Gen1 **MPC One running MPC OS 3.10.1** on 9 December 2026. Both 1.1.0 builds passed local ARM checks. The 1.0.0 release was tested on an MPC One running MPC OS 3.10.1.12. [1.0.0 hardware notes](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.0.0)
 
 ## Local build
 
