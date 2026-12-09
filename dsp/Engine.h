@@ -66,6 +66,10 @@ private:
         bool held = false;
     };
 
+    struct PoleShape {
+        float ratio, radius, duration, gain, pickup, attenuation;
+    };
+
     static constexpr int sineSize = 1024;
     float rate_ = 48000.0f;
     Parameters params_ = defaultParameters();
@@ -86,8 +90,11 @@ private:
     float level_ = 0.0f;
     float drive_ = 0.0f;
     Stereo filter_;
+    std::array<PoleShape, modeCount> poleShapes_ {};
+    bool poleShapesCurrent_ = false;
 
     void updateSettings();
+    void updatePoleShapes();
     void configureBank(Bank& bank, int note, float pan);
     void configureVoice(Voice& voice);
     Voice& pickVoice();

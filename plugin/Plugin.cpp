@@ -64,6 +64,7 @@ public:
         for (const auto& preset : loadExpansionPresets(mpc::detail::computePluginFolder()))
             addProgram(preset.programName().c_str(), {preset.values.begin(), preset.values.end()});
         setProgram(0);
+        lastNormalised_.fill(-1.0f);
     }
 
     void noteChunkLoaded()
@@ -111,12 +112,16 @@ public:
     }
 
 private:
-    Parameters snapshot() const
+    const Parameters& snapshot()
     {
-        Parameters values {};
-        for (int i = 0; i < numParams(); ++i)
-            values[i] = get(i);
-        return values;
+        for (int i = 0; i < numParams(); ++i) {
+            const float normalised = getNormalised(i);
+            if (normalised != lastNormalised_[i]) {
+                lastNormalised_[i] = normalised;
+                plain_[i] = param(i).toPlain(normalised);
+            }
+        }
+        return plain_;
     }
 
     void render(const mpc::ProcessContext& context, int start, int frames)
@@ -129,6 +134,8 @@ private:
     }
 
     Engine engine_;
+    Parameters lastNormalised_ {};
+    Parameters plain_ {};
     std::atomic<std::int64_t> lastChunkLoad_ {0};
 };
 

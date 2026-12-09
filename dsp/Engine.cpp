@@ -55,12 +55,15 @@ private:
 float unit(float percent) { return percent * .01f; }
 float lerp(float a, float b, float t) { return a + (b - a) * t; }
 float loss(float seconds, float rate) { return std::exp(-1.0f / (seconds * rate)); }
-// The oscillator and its phase offsets stay within one cycle of the table.
+float wrapPositive(float cycles)
+{
+    return cycles >= 1.0f ? cycles - 1.0f : cycles;
+}
+
+// Phase modulation can cross either end of the table by less than one cycle.
 float wrap(float cycles)
 {
-    if (cycles < 0.0f)
-        cycles += 1.0f;
-    return cycles >= 1.0f ? cycles - 1.0f : cycles;
+    return wrapPositive(cycles < 0.0f ? cycles + 1.0f : cycles);
 }
 
 float quiet(float value) { return std::fabs(value) < 1.0e-29f ? 0.0f : value; }
@@ -104,6 +107,7 @@ void Engine::prepare(double sampleRate)
     bowRelease_ = 1.0f - loss(.055f, rate_);
     tensionLoss_ = loss(.016f, rate_);
     pluckLoss_ = loss(.00018f, rate_);
+    poleShapesCurrent_ = false;
     reset();
     updateSettings();
 }
@@ -145,6 +149,8 @@ void Engine::setParameters(const Parameters& values)
                       || (params_[Body] == Membrane && previous[Head] != next[Head]);
     const bool updateExciter = previous[Hardness] != next[Hardness] || previous[Stiffness] != next[Stiffness]
                             || previous[Velocity] != next[Velocity];
+    if (rebuild)
+        poleShapesCurrent_ = false;
     for (Voice& voice : voices_) {
         if (voice.note < 0)
             continue;
@@ -169,21 +175,16 @@ void Engine::updateSettings()
     toneRate_ = params_[Tone] >= 99.9f ? 1.0f : 1.0f - std::exp(-tau * cutoff / rate_);
 }
 
-void Engine::configureBank(Bank& bank, int note, float pan)
+void Engine::updatePoleShapes()
 {
+    // Each voice uses the same ratios, damping and pickup. Pitch and panning are applied below.
     const int body = static_cast<int>(params_[Body]);
     const auto& modes = body == Membrane ? heads[static_cast<int>(params_[Head])] : bodies[body];
-    const float root = noteToHz(static_cast<float>(note) - params_[Size]);
     const float stretch = unit(params_[Inharmonicity]);
     const float position = lerp(.04f, .92f, unit(params_[Position]));
     const float material = unit(params_[Material]);
     const float damping = unit(params_[Damping]);
-    const float spread = unit(params_[Spread]);
     const float t60 = params_[Decay] * .001f * lerp(.62f, 1.38f, material);
-    const float maxModHz = rate_ * (fmModes_ ? .045f : .14f);
-    bank.modStep = std::min(root * params_[FmRatio], maxModHz) / rate_;
-    float longest = 0.0f;
-    bank.modes = 0;
 
     for (int i = 0; i < modeCount; ++i) {
         const Mode mode = modes[i];
@@ -198,23 +199,10 @@ void Engine::configureBank(Bank& bank, int note, float pan)
             }
         }
 
-        const float normalized = ratio * root / rate_;
-        const float aliasWeight = std::clamp((.46f - normalized) * 14.285714f, 0.0f, 1.0f);
-        if (aliasWeight == 0.0f) {
-            bank.real[i] = bank.imag[i] = 0.0f;
-            bank.cosine[i] = bank.sine[i] = 0.0f;
-            bank.left[i] = bank.right[i] = bank.inputGain[i] = 0.0f;
-            continue;
-        }
-
         const float height = std::sqrt(std::fabs(ratio - 1.0f));
         const float lossRate = (1.0f + height * lerp(.17f, 1.80f, damping) * lerp(1.24f, .61f, material))
                              / (t60 * mode.decay);
-        longest = std::max(longest, 1.0f / lossRate);
         const float radius = std::exp(-6.907755f * lossRate / rate_);
-        bank.cosine[i] = radius * std::cos(tau * normalized);
-        bank.sine[i] = radius * std::sin(tau * normalized);
-        bank.inputGain[i] = 1.0f;
 
         float pickup = 1.0f;
         if (i > 0) {
@@ -223,7 +211,42 @@ void Engine::configureBank(Bank& bank, int note, float pan)
             else
                 pickup = .38f + .62f * std::cos(pi * position * (1.2f + .57f * harmonic));
         }
-        float gain = mode.gain * aliasWeight * pickup / (1.0f + height * lerp(.43f, .06f, material));
+        poleShapes_[i] = {ratio, radius, 1.0f / lossRate, mode.gain, pickup,
+                          1.0f + height * lerp(.43f, .06f, material)};
+    }
+    poleShapesCurrent_ = true;
+}
+
+void Engine::configureBank(Bank& bank, int note, float pan)
+{
+    if (!poleShapesCurrent_)
+        updatePoleShapes();
+
+    const int body = static_cast<int>(params_[Body]);
+    const float root = noteToHz(static_cast<float>(note) - params_[Size]);
+    const float stretch = unit(params_[Inharmonicity]);
+    const float spread = unit(params_[Spread]);
+    const float maxModHz = rate_ * (fmModes_ ? .045f : .14f);
+    bank.modStep = std::min(root * params_[FmRatio], maxModHz) / rate_;
+    float longest = 0.0f;
+    bank.modes = 0;
+
+    for (int i = 0; i < modeCount; ++i) {
+        const auto& shape = poleShapes_[i];
+        const float normalized = shape.ratio * root / rate_;
+        const float aliasWeight = std::clamp((.46f - normalized) * 14.285714f, 0.0f, 1.0f);
+        if (aliasWeight == 0.0f) {
+            bank.real[i] = bank.imag[i] = 0.0f;
+            bank.cosine[i] = bank.sine[i] = 0.0f;
+            bank.left[i] = bank.right[i] = bank.inputGain[i] = 0.0f;
+            continue;
+        }
+        longest = std::max(longest, shape.duration);
+        bank.cosine[i] = shape.radius * std::cos(tau * normalized);
+        bank.sine[i] = shape.radius * std::sin(tau * normalized);
+        bank.inputGain[i] = 1.0f;
+
+        float gain = shape.gain * aliasWeight * shape.pickup / shape.attenuation;
         if (body == Tube && i % 2 != 0)
             gain *= lerp(1.0f, .40f, stretch);
         const float side = i == 0 ? 0.0f : ((i & 1) ? -.46f : .46f);
@@ -319,10 +342,9 @@ void Engine::allNotesOff(int channel, bool immediate)
 
 float Engine::sine(float cycles) const
 {
-    const float sample = wrap(cycles) * sineSize;
+    // Callers supply a phase in [0, 1). Multiplication by the power-of-two table size is exact.
+    const float sample = cycles * sineSize;
     const int index = static_cast<int>(sample);
-    if (index == sineSize)
-        return 0.0f;
     return lerp(sineTable_[index], sineTable_[index + 1], sample - static_cast<float>(index));
 }
 
@@ -357,9 +379,9 @@ float Engine::excitation(Voice& voice) const
     }
     if (voice.fmEnvelope > silence && !fmModes_ && fmDepth_ > 0.0f) {
         const float mod = sine(voice.bank.modPhase);
-        const float fm = sine(voice.fmCarrier + .43f * fmDepth_ * mod);
-        voice.fmCarrier = wrap(voice.fmCarrier + voice.fmStep);
-        voice.bank.modPhase = wrap(voice.bank.modPhase + voice.bank.modStep);
+        const float fm = sine(wrap(voice.fmCarrier + .43f * fmDepth_ * mod));
+        voice.fmCarrier = wrapPositive(voice.fmCarrier + voice.fmStep);
+        voice.bank.modPhase = wrapPositive(voice.bank.modPhase + voice.bank.modStep);
         force += .021f * fmDepth_ * fm * voice.fmEnvelope;
     }
     voice.fmEnvelope *= fmLoss_;
@@ -395,8 +417,8 @@ Engine::Stereo Engine::processBank(Bank& bank, float force) const
     }
 
     const float phase = .19f * fmDepth_ * sine(bank.modPhase);
-    bank.modPhase = wrap(bank.modPhase + bank.modStep);
-    const float rotationSin = sine(phase);
+    bank.modPhase = wrapPositive(bank.modPhase + bank.modStep);
+    const float rotationSin = sine(wrap(phase));
     const float rotationCos = sine(phase + .25f);
     Stereo inPhase, quadrature;
     for (int i = 1; i < bank.modes; ++i) {
@@ -419,6 +441,7 @@ Engine::Stereo Engine::processVoice(Voice& voice) const
     // Rotate the root before its usual lossy pole step to model the transient
     // tension of a struck Twin head without changing the pole radius.
     if (voice.tensionStep > 0.0f) {
+        // The highest MIDI note, octave shift and lowest sample rate cap tensionStep below 0.54.
         const float s = sine(voice.tensionStep), c = sine(voice.tensionStep + .25f);
         const float real = voice.bank.real[0];
         voice.bank.real[0] = c * real - s * voice.bank.imag[0];
@@ -452,6 +475,17 @@ void Engine::render(float* outLeft, float* outRight, int frames)
     const FlushDenormals flush;
     const float level = unit(params_[Level]);
     const float drive = unit(params_[Drive]);
+    // Keep running the full signal path while a voice, filter tail or control slew is active.
+    if (frames > 0 && filter_.left == 0.0f && filter_.right == 0.0f
+        && level_ == level && drive_ == drive
+        && std::none_of(voices_.begin(), voices_.end(), [](const Voice& voice) { return voice.note >= 0; })) {
+        filter_ = {};
+        if (outLeft)
+            std::fill_n(outLeft, frames, 0.0f);
+        if (outRight)
+            std::fill_n(outRight, frames, 0.0f);
+        return;
+    }
     for (int i = 0; i < frames; ++i) {
         level_ += smooth_ * (level - level_);
         drive_ += smooth_ * (drive - drive_);
