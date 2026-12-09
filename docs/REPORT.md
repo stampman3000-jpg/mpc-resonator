@@ -1,4 +1,10 @@
-# Resonator 1.0 candidate report
+# Resonator build report
+
+## 1.1.0 test builds
+
+The test packages use Painted Lid and include the 270 × 110 Sounds-tab tile. Local checks cover JSON bank discovery, compatibility with 1.0.0 state, and the MPC host sequence on both ARM architectures. The CPU pass uses ARMv7 emulated instruction counts and checks float output against 1.0.0. Hardware timing and the Open MPC CPU bench require an MPC. [Test build instructions](../README.md#local-build)
+
+## 1.0.0 candidate history
 
 Resonator 1.0.0 is an MPC instrument with eight voices, up to 16 modes per voice, and 20 factory patches. The candidates use the graphite skin, scripted UI version `0.1.0.0`, and one registration entry per architecture. The build writes the two local candidates to `dist/`. [Candidate build instructions](../README.md#local-build)
 

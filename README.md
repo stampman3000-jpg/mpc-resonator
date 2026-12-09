@@ -15,14 +15,24 @@ Built by Stampman3000, Resonator has six body models, eight voices with up to 16
 
 ## Install
 
-Look for Resonator in the OpenMPC Plugin Manager or download the **1.0.0** archive. For a manual install on MPC OS 3.10.1 or later, turn on **Enable Enhancements** and **External Plugin Support** in **Preferences → Enhancements**. Copy `portable/Stampman3000 - VST - Resonator` into `VST2 Plugins` at the root of your drive and open Resonator as an external instrument. The zip's `INSTALL.md` covers the scripted installer. [Resonator catalogue page](https://open-mpc.github.io/p/resonator.html) · [Plugin Manager setup](https://open-mpc.github.io/install.html) · [Resonator 1.0.0](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.0.0)
+For the **1.1.0 test build**, choose the zip for your MPC. On MPC OS 3.10.1 or later, turn on **Enable Enhancements** and **External Plugin Support** in **Preferences → Enhancements**. Copy the `Stampman3000 - VST - Resonator` folder from the zip into `VST2 Plugins` at the root of your drive. Open Resonator as an external instrument.
 
-- **Gen1** uses `Resonator-1.0.0-mpc-armv7.zip`.
-- **Gen2** uses `Resonator-1.0.0-mpc-aarch64.zip`.
+- **Gen1** uses `Resonator-1.1.0-mpc-armv7.zip`.
+- **Gen2** uses `Resonator-1.1.0-mpc-aarch64.zip`.
+
+The catalogue lists the published 1.0.0 build. That archive includes a `portable/` folder and its own install instructions. [Resonator catalogue page](https://open-mpc.github.io/p/resonator.html) · [Resonator 1.0.0](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.0.0)
+
+## Expansion packs
+
+1. Put `.json` banks in `MPC Documents/Resonator Banks/` at the root of the drive that holds `VST2 Plugins`. This folder survives plugin updates. Resonator also scans `Content/banks/` and `banks/` inside its plugin folder.
+2. Open a fresh Resonator instance after installing or editing a bank. Expansion presets appear after the 20 factory patches in the MPC preset picker. Category labels use the form `Cat: Name`, shortened to fit.
+3. A bank can contain a `presets` array or a `candidates` array, with an optional shared `base`. Individual JSON presets also work. Use Resonator's parameter IDs and plain values in each `params` object, such as milliseconds for `decay` and percent for `level`. [Example bank](tests/fixtures/banks/tiny.json) · [Parameter IDs](dsp/Parameters.h)
+
+Load individual `.xpl` presets through the MPC Sounds browser. Resonator gives a loaded state 500 ms before accepting another program selection, so the browser's follow-up message preserves the saved sound.
 
 ## Compatibility
 
-The 1.0.0 release was tested on a Gen1 **MPC One running MPC OS 3.10.1.12**. The Gen2 build ships in its own zip and hardware testing is pending. [Release hardware notes](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.0.0)
+The 1.0.0 release was tested on a Gen1 **MPC One running MPC OS 3.10.1.12**. Both 1.1.0 test builds passed local ARM checks. Hardware testing is pending. [Release hardware notes](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.0.0)
 
 ## Local build
 
@@ -35,15 +45,16 @@ export MPC_SDK=/path/to/mpc-plugin-builder-sdk
 make test-plugin
 make ui
 bash tools/build_all.sh
+bash tools/build_all.sh --deploy
 ```
 
 `make toybox` renders the three wooden studies and the playable Toybox skin. `SKIN=toybox bash tools/build_all.sh` packages that skin in the two `-toybox-candidate-` archives. The [art sources and prompts](docs/ui-drafts/toybox-assets/README.md) list the local image inputs.
 
 `make painted-lid` renders the brown-wood Painted Lid panel and its skin bindings. `SKIN=painted-lid bash tools/build_all.sh` packages it in the `-painted-lid-candidate-` archives.
 
-`build_all.sh` uses local Docker images `arm32v7/gcc:11-bullseye`, `arm64v8/gcc:12-bookworm` and `python:3.11-slim`. It runs the engine and VST2 ABI tests on both targets, validates the staged instrument, and writes one archive per architecture to `dist/`. ARMv7 uses `-march=armv7-a -mtune=cortex-a17 -mfpu=neon-vfpv4 -mfloat-abi=hard`. AArch64 uses `-march=armv8-a -mtune=cortex-a55`. Both use `-O3`, static GCC and C++ runtimes, and the SDK export map. Native and ARMv7 benchmark logs go under `build/`.
+`build_all.sh` uses local Docker images `arm32v7/gcc:11-bullseye`, `arm64v8/gcc:12-bookworm` and `python:3.11-slim`. It runs the engine, VST2 ABI and SDK host simulator tests on both targets, validates the staged instrument, and writes one archive per architecture to `dist/`. ARMv7 uses `-march=armv7-a -mtune=cortex-a17 -mfpu=neon-vfpv4 -mfloat-abi=hard`. AArch64 uses `-march=armv8-a -mtune=cortex-a55`. Both use `-O3`, static GCC and C++ runtimes, and the SDK export map. Native and ARMv7 benchmark logs go under `build/`.
 
-The default graphite candidates are `Resonator-1.0.0-candidate-mpc-armv7.zip` and `Resonator-1.0.0-candidate-mpc-aarch64.zip`. Each includes the instrument folder, `INSTALL.txt`, and an optional registration entry. Gen 1 uses `pluginList-arm` and Gen 2 uses `pluginList-arm-64bit`. Both use scripted UI version `0.1.0.0`.
+The default graphite candidates carry `-candidate-` in their filenames and include `INSTALL.txt` and an optional registration entry. Gen1 uses `pluginList-arm` and Gen2 uses `pluginList-arm-64bit`. Use `--deploy` for the folder-only test zips named above. It defaults to Painted Lid and uses the local Open MPC checkout to validate the catalogue payload. Both forms use scripted UI version `0.1.0.0`.
 
 ## Audition files
 

@@ -4,7 +4,9 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -15,18 +17,30 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCHES = {"armv7": ("file32", "pluginList-arm"), "aarch64": ("file64", "pluginList-arm-64bit")}
+TILE = "Plugin Skins/browser_images/soundsmode.png"
+SOURCE_REPO = "stampman3000-jpg/mpc-resonator"
 
 
 def stage(sdk, directory, skin_dir):
     manifest_source = ROOT / "plugin/Resonator/plugin.json"
     config = json.loads(manifest_source.read_text())
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", config["version"]) or config["uid"] != "Rsn1":
+        raise ValueError("Expected a numeric X.Y.Z version and the original Rsn1 UID")
     folder = directory / f"{config['manufacturer']} - VST - {config['name']}"
     (folder / "VST").mkdir(parents=True)
     shutil.copy2(manifest_source, folder / "plugin.json")
     for arch, (key, _) in ARCHES.items():
         filename = Path(config[key])
         shutil.copy2(ROOT / "build" / arch / filename.name, folder / filename)
-    shutil.copytree(skin_dir / "Resonator", folder / "Plugin Skins")
+    shutil.copytree(skin_dir / "Resonator", folder / "Plugin Skins",
+                    ignore=shutil.ignore_patterns(".DS_Store"))
+    with (folder / TILE).open("rb") as tile:
+        header = tile.read(24)
+    if len(header) != 24 or header[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" or struct.unpack(">II", header[16:]) != (270, 110):
+        raise ValueError(f"Expected a 270 × 110 PNG at {TILE}")
+    for source in (folder / "Plugin Skins").rglob("*"):
+        if source.is_file() and source.suffix not in {".png", ".json"}:
+            raise ValueError(f"Unexpected skin file {source.relative_to(folder)}")
     for name in ("LICENSE", "NOTICE.md"):
         shutil.copy2(ROOT / name, folder / name)
     (folder / "licenses").mkdir()
@@ -104,10 +118,64 @@ actual absolute drive path. Preserve existing entries and settings.
     print(zip_path.relative_to(ROOT), flush=True)
 
 
+def package_deploy(folder, config, destination, open_mpc):
+    """Check the catalogue package and write the same plugin payload at the ZIP root."""
+    tools = open_mpc / "tools"
+    version = config["version"]
+    stem = f"{config['name']}-{version}"
+    work = folder.parent
+    release = work / "catalogue"
+    subprocess.run([sys.executable, "-B", str(tools / "sdk_release.py"), str(folder),
+                    "--version", version, "--id", "resonator", "--repo", SOURCE_REPO,
+                    "--license", "MIT", "-o", str(release)], check=True)
+
+    deploy = work / "deploy"
+    deploy.mkdir()
+    for arch, (key, _) in ARCHES.items():
+        filename = f"{stem}-mpc-{arch}.zip"
+        source_zip = release / filename
+        subprocess.run([sys.executable, "-B", str(tools / "catalog_check.py"), str(source_zip),
+                        "--catalog", "--require-portable", "--expect-id", "resonator",
+                        "--expect-repo", SOURCE_REPO], check=True)
+        other_key = "file64" if key == "file32" else "file32"
+        manifest = {name: value for name, value in config.items() if name != other_key}
+        prefix = f"{stem}/portable/{folder.name}/"
+        with ZipFile(source_zip) as catalogue, ZipFile(deploy / filename, "w", ZIP_DEFLATED, compresslevel=9) as archive:
+            for source in sorted(folder.rglob("*")):
+                if not source.is_file():
+                    continue
+                relative = source.relative_to(folder).as_posix()
+                if relative in {"plugin.json", config[other_key]}:
+                    continue
+                archive.write(source, f"{folder.name}/{relative}")
+            archive.writestr(f"{folder.name}/plugin.json", json.dumps(manifest, indent=2) + "\n")
+            for name in ("mpc-plugin.json", "plugin-meta.xml"):
+                archive.writestr(f"{folder.name}/{name}", catalogue.read(prefix + name))
+
+        with ZipFile(deploy / filename) as archive:
+            files = [Path(name) for name in archive.namelist()]
+            if archive.testzip() is not None or {path.parts[0] for path in files} != {folder.name}:
+                raise ValueError(f"Invalid deploy ZIP {filename}")
+            if any(path.suffix.lower() in {".sh", ".xpl"} or path.name == ".DS_Store" or
+                   {"banks", "presets"}.intersection(part.lower() for part in path.parts) for path in files):
+                raise ValueError(f"Unexpected installer or preset file in {filename}")
+            if [path.as_posix() for path in files if path.suffix == ".so"] != [f"{folder.name}/{config[key]}"]:
+                raise ValueError(f"Wrong binary in {filename}")
+            if f"{folder.name}/{TILE}" not in archive.namelist():
+                raise ValueError(f"Missing Sounds-tab tile in {filename}")
+
+    for path in sorted(deploy.iterdir()):
+        target = destination / path.name
+        path.replace(target)
+        print(target.relative_to(ROOT), flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sdk", type=Path)
     parser.add_argument("--skin", choices=("graphite", "toybox", "painted-lid"), default="graphite")
+    parser.add_argument("--deploy", action="store_true", help="write validated folder-only MPC test ZIPs")
+    parser.add_argument("--open-mpc", type=Path, default=ROOT.parent / "open-mpc")
     args = parser.parse_args()
     sdk = args.sdk.resolve()
     skin_dir = ROOT / "build" / ("skins" if args.skin == "graphite" else f"skins-{args.skin}")
@@ -115,8 +183,11 @@ def main():
     out.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="candidate-", dir=ROOT / "build") as temporary:
         folder, config = stage(sdk, Path(temporary), skin_dir)
-        for arch in ARCHES:
-            package(folder, config, arch, out, args.skin)
+        if args.deploy:
+            package_deploy(folder, config, out, args.open_mpc.resolve())
+        else:
+            for arch in ARCHES:
+                package(folder, config, arch, out, args.skin)
 
 
 if __name__ == "__main__":
