@@ -1,6 +1,8 @@
-# Resonator 1.0.0
+# Resonator
 
-Resonator is a physical-modelling toy box for MPC. Strike, pluck and bow resonant bodies, then bend the sound with FM.
+A physical-modelling toy box for MPC. Strike, pluck or bow a body and bend the ring with FM.
+
+![Resonator's graphite Play panel](screenshots/resonator.png)
 
 Built by Stampman3000, Resonator has six body models, eight voices with up to 16 modes each, and 20 factory patches.
 
@@ -13,7 +15,14 @@ Built by Stampman3000, Resonator has six body models, eight voices with up to 16
 
 ## Install
 
-Unzip `Resonator-1.0.0-mpc-armv7.zip` (Gen 1) or `Resonator-1.0.0-mpc-aarch64.zip` (Gen 2) and copy `portable/Stampman3000 - VST - Resonator` into `VST2 Plugins` on your drive. Open it as an instrument. The zip's `INSTALL.md` has the scripted installer notes. Gen 1 uses `pluginList-arm` and Gen 2 uses `pluginList-arm-64bit`.
+Look for Resonator in the OpenMPC Plugin Manager or download the **1.0.0** archive. For a manual install on MPC OS 3.10.1 or later, turn on **Enable Enhancements** and **External Plugin Support** in **Preferences → Enhancements**. Copy `portable/Stampman3000 - VST - Resonator` into `VST2 Plugins` at the root of your drive and open Resonator as an external instrument. The zip's `INSTALL.md` covers the scripted installer. [Resonator catalogue page](https://open-mpc.github.io/p/resonator.html) · [Plugin Manager setup](https://open-mpc.github.io/install.html) · [Resonator 1.0.0](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.0.0)
+
+- **Gen1** uses `Resonator-1.0.0-mpc-armv7.zip`.
+- **Gen2** uses `Resonator-1.0.0-mpc-aarch64.zip`.
+
+## Compatibility
+
+The 1.0.0 release was tested on a Gen1 **MPC One running MPC OS 3.10.1.12**. The Gen2 build ships in its own zip and hardware testing is pending. [Release hardware notes](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.0.0)
 
 ## Local build
 
@@ -40,6 +49,14 @@ The default graphite candidates are `Resonator-1.0.0-candidate-mpc-armv7.zip` an
 
 Run `make renders` for the [factory WAVs and head comparison](docs/renders/README.md). Run `make ui` for the first three [panel drafts](docs/ui-drafts/README.md) or `make toybox` for the wooden studies. The [design](docs/DESIGN.md) covers the modelling choices. The [candidate report](docs/REPORT.md) covers the benchmark and checks.
 
-MIT licensed. See [LICENSE](LICENSE) and [NOTICE](NOTICE.md).
+## Credits
 
-☕ If this saves you time, you can [buy me a coffee](https://paypal.me/johnnybarter1).
+Stampman3000 wrote the modelling engine, MPC instrument and factory patches. The official Akai SDK provides the plugin host adapter, and the art notes credit the wood textures and typefaces. [MIT licence](LICENSE) · [Attribution](NOTICE.md)
+
+If Resonator gives you a sound worth keeping, you can [buy me a coffee](https://paypal.me/johnnybarter1).
+
+## More from Stampman3000
+
+- **Instruments** — [Twenty](https://github.com/stampman3000-jpg/twenty) ([catalogue](https://open-mpc.github.io/p/twenty.html)), [Phase](https://github.com/stampman3000-jpg/phase) ([catalogue](https://open-mpc.github.io/p/phase.html)), [OP3000](https://github.com/stampman3000-jpg/op3000) ([catalogue](https://open-mpc.github.io/p/op3000.html)), [Sidboy](https://github.com/stampman3000-jpg/sidboy) ([catalogue](https://open-mpc.github.io/p/sidboy.html))
+- **Effects and recording** — [Twenty FX](https://github.com/stampman3000-jpg/twenty) ([catalogue](https://open-mpc.github.io/p/twenty-fx.html)), [Voxman](https://github.com/stampman3000-jpg/voxman) ([catalogue](https://open-mpc.github.io/p/voxman.html)), [Voxboy](https://github.com/stampman3000-jpg/voxman) ([catalogue](https://open-mpc.github.io/p/voxboy.html)), [Tributary](https://github.com/stampman3000-jpg/mpc-tributary) ([catalogue](https://open-mpc.github.io/p/tributary.html)), [Stream](https://github.com/stampman3000-jpg/mpc-stream) ([catalogue](https://open-mpc.github.io/p/stream.html)), [Recorder](https://github.com/stampman3000-jpg/mpc-recorder) ([catalogue](https://open-mpc.github.io/p/recorder.html))
+- **Sequencing and clips** — [TrackBoy](https://github.com/stampman3000-jpg/trackboy) ([catalogue](https://open-mpc.github.io/p/trackboy.html)), [Groover](https://github.com/stampman3000-jpg/groover) ([catalogue](https://open-mpc.github.io/p/groover.html)), [MPC Clip Bridge](https://github.com/stampman3000-jpg/mpc-clip-bridge) ([catalogue](https://open-mpc.github.io/p/clip-bridge.html))

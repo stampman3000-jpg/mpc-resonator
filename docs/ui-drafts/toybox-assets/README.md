@@ -2,10 +2,10 @@
 
 These local raster inputs supply the wooden studies and the working Toybox skin. `make toybox` reads them from this directory. The two generated atlases are optional inputs to the renderer, which can draw fallback knobs and symbols when the PNG files are absent.
 
-- [Plywood diffuse](plywood.jpg) by Rob Tuytel, CC0. [Poly Haven asset](https://polyhaven.com/a/plywood)
-- [Fine Grained Wood diffuse](fine-grained-wood.jpg) by Rob Tuytel, CC0. [Poly Haven asset](https://polyhaven.com/a/fine_grained_wood)
-- [Hardware atlas](hardware-atlas.png) and [body-shape atlas](shapes-atlas.png), created with built-in ImageGen. The renderer crops the objects and makes the transparent control frames and selected/unselected keys.
-- [Fraunces](fraunces.ttf), an optional font input for Painted Lid's wordmark and section headings. [Google Fonts](https://github.com/google/fonts/tree/main/ofl/fraunces) · [SIL Open Font License](https://github.com/google/fonts/blob/main/ofl/fraunces/OFL.txt)
+- `plywood.jpg` by Rob Tuytel, CC0. [Poly Haven asset](https://polyhaven.com/a/plywood)
+- `fine-grained-wood.jpg` by Rob Tuytel, CC0. [Poly Haven asset](https://polyhaven.com/a/fine_grained_wood)
+- `hardware-atlas.png` and `shapes-atlas.png`, created with built-in ImageGen. The renderer crops the objects and makes the transparent control frames and selected/unselected keys.
+- `fraunces.ttf`, an optional font input for Painted Lid's wordmark and section headings. [Google Fonts](https://github.com/google/fonts/tree/main/ofl/fraunces) · [SIL Open Font License](https://github.com/google/fonts/blob/main/ofl/fraunces/OFL.txt)
 
 ## Texture and font downloads
 

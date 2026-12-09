@@ -1,6 +1,6 @@
 # Resonator 1.0 candidate report
 
-Resonator 1.0.0 is an MPC instrument with eight voices, up to 16 modes per voice, and 20 factory patches. The candidates use the graphite skin, scripted UI version `0.1.0.0`, and one registration entry per architecture. [ARMv7 candidate](../dist/Resonator-1.0.0-candidate-mpc-armv7.zip) · [AArch64 candidate](../dist/Resonator-1.0.0-candidate-mpc-aarch64.zip)
+Resonator 1.0.0 is an MPC instrument with eight voices, up to 16 modes per voice, and 20 factory patches. The candidates use the graphite skin, scripted UI version `0.1.0.0`, and one registration entry per architecture. The build writes the two local candidates to `dist/`. [Candidate build instructions](../README.md#local-build)
 
 ## CPU and checks
 
