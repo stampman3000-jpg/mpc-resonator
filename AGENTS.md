@@ -10,7 +10,7 @@ Set `MPC_SDK` to the Akai MPC Plugin Builder SDK checkout. Set `OPEN_MPC` or `FO
 
 ## Package and release
 
-- `bash tools/build_all.sh` runs the ARMv7 and AArch64 Docker builds and packages local candidates under `dist/`. Use `--deploy` for the 1.1.0 folder-only test zips with Painted Lid. Set `SKIN` to select a different skin.
+- `bash tools/build_all.sh` runs the ARMv7 and AArch64 Docker builds and packages local candidates under `dist/`. Use `--release` for the Open MPC installer archives and `--deploy` for folder-only test zips. Both options default to Painted Lid. Set `SKIN` to select a different skin.
 - Before packing, verify the selected skin has the current 270 × 110 PNG at `Plugin Skins/browser_images/soundsmode.png`. The renderer uses `tools/woodwork.py` for the tile. Generate and commit a matching tile change if it is missing or stale, then check it in both archives. Keep tile-only fixes out of releases and catalogue PRs.
 - For folder-only MPC deploy zips, use the built SDK folders. Keep the plugin folder at the root with only `file32` for Gen1 or `file64` for Gen2. Keep numeric `X.Y.Z` and UID `Rsn1` in `plugin.json`. Exclude `.sh` and `.DS_Store`.
 - For catalogue releases, package the staged SDK instrument with Open MPC's `tools/sdk_release.py` for armv7 and aarch64. Run `tools/catalog_check.py --catalog` on both zips. Use `pluginList-arm-64bit` for Gen2 legacy registration. [Open MPC release guide](https://open-mpc.github.io/workflow.html)

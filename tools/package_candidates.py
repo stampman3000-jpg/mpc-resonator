@@ -118,25 +118,30 @@ actual absolute drive path. Preserve existing entries and settings.
     print(zip_path.relative_to(ROOT), flush=True)
 
 
-def package_deploy(folder, config, destination, open_mpc):
-    """Check the catalogue package and write the same plugin payload at the ZIP root."""
+def catalogue_archives(folder, config, open_mpc):
     tools = open_mpc / "tools"
     version = config["version"]
     stem = f"{config['name']}-{version}"
-    work = folder.parent
-    release = work / "catalogue"
+    release = folder.parent / "catalogue"
     subprocess.run([sys.executable, "-B", str(tools / "sdk_release.py"), str(folder),
                     "--version", version, "--id", "resonator", "--repo", SOURCE_REPO,
                     "--license", "MIT", "-o", str(release)], check=True)
-
-    deploy = work / "deploy"
-    deploy.mkdir()
-    for arch, (key, _) in ARCHES.items():
-        filename = f"{stem}-mpc-{arch}.zip"
-        source_zip = release / filename
-        subprocess.run([sys.executable, "-B", str(tools / "catalog_check.py"), str(source_zip),
+    archives = {arch: release / f"{stem}-mpc-{arch}.zip" for arch in ARCHES}
+    for archive in archives.values():
+        subprocess.run([sys.executable, "-B", str(tools / "catalog_check.py"), str(archive),
                         "--catalog", "--require-portable", "--expect-id", "resonator",
                         "--expect-repo", SOURCE_REPO], check=True)
+    return archives
+
+
+def package_deploy(folder, config, archives):
+    """Write the plugin payload at the ZIP root for folder-only installs."""
+    stem = f"{config['name']}-{config['version']}"
+    deploy = folder.parent / "deploy"
+    deploy.mkdir()
+    for arch, (key, _) in ARCHES.items():
+        source_zip = archives[arch]
+        filename = source_zip.name
         other_key = "file64" if key == "file32" else "file32"
         manifest = {name: value for name, value in config.items() if name != other_key}
         prefix = f"{stem}/portable/{folder.name}/"
@@ -164,7 +169,11 @@ def package_deploy(folder, config, destination, open_mpc):
             if f"{folder.name}/{TILE}" not in archive.namelist():
                 raise ValueError(f"Missing Sounds-tab tile in {filename}")
 
-    for path in sorted(deploy.iterdir()):
+    return [deploy / archive.name for archive in archives.values()]
+
+
+def move_archives(archives, destination):
+    for path in archives:
         target = destination / path.name
         path.replace(target)
         print(target.relative_to(ROOT), flush=True)
@@ -174,7 +183,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sdk", type=Path)
     parser.add_argument("--skin", choices=("graphite", "toybox", "painted-lid"), default="graphite")
-    parser.add_argument("--deploy", action="store_true", help="write validated folder-only MPC test ZIPs")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--deploy", action="store_true", help="write validated folder-only MPC test ZIPs")
+    mode.add_argument("--release", action="store_true", help="write validated Open MPC installer ZIPs")
     parser.add_argument("--open-mpc", type=Path, default=ROOT.parent / "open-mpc")
     args = parser.parse_args()
     sdk = args.sdk.resolve()
@@ -183,8 +194,9 @@ def main():
     out.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="candidate-", dir=ROOT / "build") as temporary:
         folder, config = stage(sdk, Path(temporary), skin_dir)
-        if args.deploy:
-            package_deploy(folder, config, out, args.open_mpc.resolve())
+        if args.deploy or args.release:
+            archives = catalogue_archives(folder, config, args.open_mpc.resolve())
+            move_archives(package_deploy(folder, config, archives) if args.deploy else archives.values(), out)
         else:
             for arch in ARCHES:
                 package(folder, config, arch, out, args.skin)

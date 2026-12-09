@@ -15,12 +15,12 @@ Built by Stampman3000, Resonator has six body models, eight voices with up to 16
 
 ## Install
 
-For **1.1.0**, choose the zip for your MPC. On MPC OS 3.10.1 or later, turn on **Enable Enhancements** and **External Plugin Support** in **Preferences → Enhancements**. Copy the `Stampman3000 - VST - Resonator` folder from the zip into `VST2 Plugins` at the root of your drive. Open Resonator as an external instrument. [Resonator 1.1.0](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.1.0)
+For **1.1.1**, choose the zip for your MPC and follow its `INSTALL.md`. To install manually on MPC OS 3.10.1 or later, turn on **Enable Enhancements** and **External Plugin Support** in **Preferences → Enhancements**. Find `Stampman3000 - VST - Resonator` under `portable/` in the zip and copy it into `VST2 Plugins` at the root of your drive. Open Resonator as an external instrument. [Resonator 1.1.1](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.1.1)
 
-- **Gen1** uses `Resonator-1.1.0-mpc-armv7.zip`.
-- **Gen2** uses `Resonator-1.1.0-mpc-aarch64.zip`.
+- **Gen1** uses `Resonator-1.1.1-mpc-armv7.zip`.
+- **Gen2** uses `Resonator-1.1.1-mpc-aarch64.zip`.
 
-The 1.0.0 archives include a `portable/` folder and their own install instructions. [Resonator catalogue page](https://open-mpc.github.io/p/resonator.html) · [Resonator 1.0.0](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.0.0)
+The 1.1.0 downloads are folder-only archives for manual installation. [Resonator catalogue page](https://open-mpc.github.io/p/resonator.html) · [Resonator 1.1.0](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.1.0)
 
 ## Expansion packs
 
@@ -34,7 +34,7 @@ Load individual `.xpl` presets through the MPC Sounds browser. Resonator gives a
 
 ## Compatibility
 
-Resonator 1.1.0 was tested on a Gen1 **MPC One running MPC OS 3.10.1** on 9 December 2026. Both 1.1.0 builds passed local ARM checks. The 1.0.0 release was tested on an MPC One running MPC OS 3.10.1.12. [1.0.0 hardware notes](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.0.0)
+Resonator 1.1.0 was tested on a Gen1 **MPC One running MPC OS 3.10.1** on 9 December 2026. The 1.1.1 installer release was rebuilt to report its version, and both ARM renders match 1.1.0 bit for bit. The 1.0.0 release was tested on an MPC One running MPC OS 3.10.1.12. [Test record](tested.json) · [1.0.0 hardware notes](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.0.0)
 
 ## Local build
 
@@ -47,7 +47,7 @@ export MPC_SDK=/path/to/mpc-plugin-builder-sdk
 make test-plugin
 make ui
 bash tools/build_all.sh
-bash tools/build_all.sh --deploy
+bash tools/build_all.sh --release
 ```
 
 `make toybox` renders the three wooden studies and the playable Toybox skin. `SKIN=toybox bash tools/build_all.sh` packages that skin in the two `-toybox-candidate-` archives. The [art sources and prompts](docs/ui-drafts/toybox-assets/README.md) list the local image inputs.
@@ -56,7 +56,7 @@ bash tools/build_all.sh --deploy
 
 `build_all.sh` uses local Docker images `arm32v7/gcc:11-bullseye`, `arm64v8/gcc:12-bookworm` and `python:3.11-slim`. It runs the engine, VST2 ABI and SDK host simulator tests on both targets, validates the staged instrument, and writes one archive per architecture to `dist/`. ARMv7 uses `-march=armv7-a -mtune=cortex-a17 -mfpu=neon-vfpv4 -mfloat-abi=hard`. AArch64 uses `-march=armv8-a -mtune=cortex-a55`. Both use `-O3`, static GCC and C++ runtimes, and the SDK export map. Native and ARMv7 benchmark logs go under `build/`.
 
-The default graphite candidates carry `-candidate-` in their filenames and include `INSTALL.txt` and an optional registration entry. Gen1 uses `pluginList-arm` and Gen2 uses `pluginList-arm-64bit`. Use `--deploy` for the folder-only test zips named above. It defaults to Painted Lid and uses the local Open MPC checkout to validate the catalogue payload. Both forms use scripted UI version `0.1.0.0`.
+The default graphite candidates carry `-candidate-` in their filenames and include `INSTALL.txt` and an optional registration entry. Gen1 uses `pluginList-arm` and Gen2 uses `pluginList-arm-64bit`. Use `--release` for the Open MPC installer archives or `--deploy` for folder-only test archives. Both options default to Painted Lid and use the local Open MPC checkout. All packages use scripted UI version `0.1.0.0`.
 
 ## Audition files
 

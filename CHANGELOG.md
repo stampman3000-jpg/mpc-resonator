@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Packaging fix: 1.1.0 zips were missing the Open MPC installer, so the catalogue couldn't install them. No sound or code changes.
+
 ## 1.1.0
 
 - Load JSON expansion presets after the 20 factory programs, with category labels in the MPC preset picker.

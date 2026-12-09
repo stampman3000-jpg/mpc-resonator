@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local native checks, ARM Docker builds, and candidate bundles.
+# Local checks, ARM Docker builds, and MPC packages.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,13 +13,13 @@ package_args=()
 extra_mounts=()
 case "${1:-}" in
     "") skin="${SKIN:-graphite}" ;;
-    --deploy)
+    --deploy|--release)
         skin="${SKIN:-painted-lid}"
         open_mpc="$(cd "${OPEN_MPC:-$root/../open-mpc}" && pwd)"
         extra_mounts=(--mount "type=bind,source=$open_mpc,target=/open-mpc,readonly")
-        package_args=(--deploy --open-mpc /open-mpc)
+        package_args=("$1" --open-mpc /open-mpc)
         ;;
-    *) printf 'Usage: bash tools/build_all.sh [--deploy]\n' >&2; exit 1 ;;
+    *) printf 'Usage: bash tools/build_all.sh [--deploy|--release]\n' >&2; exit 1 ;;
 esac
 
 case "$skin" in

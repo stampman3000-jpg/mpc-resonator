@@ -1,0 +1,9 @@
+[
+  {
+    "version": "1.1.0",
+    "device": "MPC One",
+    "firmware": "3.10.1",
+    "date": "2026-12-09",
+    "notes": "This hardware test covers the 1.1.0 build. The 1.1.1 installer release uses the same DSP and was rebuilt to report the new plug-in version. ARMv7 and AArch64 renders match 1.1.0 bit for bit."
+  }
+]
