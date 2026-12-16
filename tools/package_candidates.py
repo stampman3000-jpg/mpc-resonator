@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Resonator and package the instrument for each MPC architecture."""
+"""Validate Resonator and package separate Gen1 (file32) and Gen2 (file64) hardware archives."""
 
 import argparse
 import json
@@ -16,31 +16,56 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+PROJECT = ROOT / "plugin/Resonator"
 ARCHES = {"armv7": ("file32", "pluginList-arm"), "aarch64": ("file64", "pluginList-arm-64bit")}
+DESKTOP_KEYS = {"macOS-arm64", "macOS-intel64", "windows-intel64", "windows-arm64"}
 TILE = "Plugin Skins/browser_images/soundsmode.png"
+ICON = "Plugin Skins/browser_images/trackedit.png"
 SOURCE_REPO = "stampman3000-jpg/mpc-resonator"
+FACTORY_COUNT = 20
+
+
+def check_png_size(path, expected_size):
+    with path.open("rb") as fh:
+        header = fh.read(24)
+    if (len(header) != 24 or header[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+            or struct.unpack(">II", header[16:]) != expected_size):
+        raise ValueError(f"Expected a {expected_size[0]} x {expected_size[1]} PNG at {path}")
 
 
 def stage(sdk, directory, skin_dir):
-    manifest_source = ROOT / "plugin/Resonator/plugin.json"
+    manifest_source = PROJECT / "plugin.json"
     config = json.loads(manifest_source.read_text())
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", config["version"]) or config["uid"] != "Rsn1":
         raise ValueError("Expected a numeric X.Y.Z version and the original Rsn1 UID")
-    folder = directory / f"{config['manufacturer']} - VST - {config['name']}"
+    bundle_name = f"{config['manufacturer']} - VST - {config['name']}"
+    sdk_bundle = PROJECT / "build" / bundle_name
+    folder = directory / bundle_name
     (folder / "VST").mkdir(parents=True)
     shutil.copy2(manifest_source, folder / "plugin.json")
     for arch, (key, _) in ARCHES.items():
         filename = Path(config[key])
-        shutil.copy2(ROOT / "build" / arch / filename.name, folder / filename)
-    shutil.copytree(skin_dir / "Resonator", folder / "Plugin Skins",
+        sdk_bin = sdk_bundle / filename
+        docker_bin = ROOT / "build" / arch / filename.name
+        shutil.copy2(sdk_bin if sdk_bin.is_file() else docker_bin, folder / filename)
+
+    skin_source = sdk_bundle / "Plugin Skins" if (sdk_bundle / "Plugin Skins").is_dir() else (skin_dir / "Resonator")
+    shutil.copytree(skin_source, folder / "Plugin Skins",
                     ignore=shutil.ignore_patterns(".DS_Store"))
-    with (folder / TILE).open("rb") as tile:
-        header = tile.read(24)
-    if len(header) != 24 or header[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" or struct.unpack(">II", header[16:]) != (270, 110):
-        raise ValueError(f"Expected a 270 × 110 PNG at {TILE}")
+    check_png_size(folder / TILE, (270, 110))
+    check_png_size(folder / ICON, (64, 64))
     for source in (folder / "Plugin Skins").rglob("*"):
         if source.is_file() and source.suffix not in {".png", ".json"}:
             raise ValueError(f"Unexpected skin file {source.relative_to(folder)}")
+
+    presets_source = sdk_bundle / "Presets"
+    if not presets_source.is_dir():
+        raise ValueError(f"Missing Factory Presets folder at {presets_source}")
+    shutil.copytree(presets_source, folder / "Presets", ignore=shutil.ignore_patterns(".DS_Store"))
+    xpls = sorted((folder / "Presets").glob("*.xpl"))
+    if len(xpls) != FACTORY_COUNT or any("-Factory-" not in p.name for p in xpls):
+        raise ValueError(f"Expected {FACTORY_COUNT} Factory XPL presets in {folder / 'Presets'}")
+
     for name in ("LICENSE", "NOTICE.md"):
         shutil.copy2(ROOT / name, folder / name)
     (folder / "licenses").mkdir()
@@ -51,7 +76,9 @@ def stage(sdk, directory, skin_dir):
     ET.SubElement(version, "uiversion").text = "0.1.0.0"
     ET.indent(version, space="    ")
     ET.ElementTree(version).write(folder / "version.xml", encoding="utf-8", xml_declaration=True)
-    params_path = ROOT / "build/native/instrument.json"
+    params_path = PROJECT / "build/params.json"
+    if not params_path.is_file():
+        params_path = ROOT / "build/native/instrument.json"
     subprocess.run([sys.executable, str(sdk / "tools/validate.py"), str(folder),
                     "--params", str(params_path), "--strict"], check=True)
     return folder, config
@@ -69,6 +96,11 @@ def registration(root, folder, config, binary):
     })
 
 
+def hardware_manifest(config, keep_key):
+    drop = ({"file32", "file64"} - {keep_key}) | DESKTOP_KEYS
+    return {k: v for k, v in config.items() if k not in drop}
+
+
 def package(folder, config, arch, destination, skin):
     key, list_name = ARCHES[arch]
     plugin_list = ET.Element(list_name)
@@ -84,8 +116,7 @@ def package(folder, config, arch, destination, skin):
             if relative == Path("plugin.json") or (source.suffix == ".so" and relative.as_posix() != binary):
                 continue
             archive.write(source, (Path(folder.name) / relative).as_posix())
-        # The firmware selects the file32/file64 key for its own architecture.
-        manifest = {k: v for k, v in config.items() if k == key or k not in {"file32", "file64"}}
+        manifest = hardware_manifest(config, key)
         archive.writestr(f"{folder.name}/plugin.json", json.dumps(manifest, indent=2) + "\n")
 
         registration(plugin_list, folder, config, binary)
@@ -115,6 +146,8 @@ actual absolute drive path. Preserve existing entries and settings.
             raise RuntimeError(f"Missing {arch} binary for {folder.name}")
         if len([name for name in archive.namelist() if name.endswith(".so")]) != 1:
             raise RuntimeError(f"Wrong binary count for {arch}")
+        if f"{folder.name}/{TILE}" not in archive.namelist() or f"{folder.name}/{ICON}" not in archive.namelist():
+            raise RuntimeError(f"Missing browser images in {zip_path.name}")
     print(zip_path.relative_to(ROOT), flush=True)
 
 
@@ -143,7 +176,7 @@ def package_deploy(folder, config, archives):
         source_zip = archives[arch]
         filename = source_zip.name
         other_key = "file64" if key == "file32" else "file32"
-        manifest = {name: value for name, value in config.items() if name != other_key}
+        manifest = hardware_manifest(config, key)
         prefix = f"{stem}/portable/{folder.name}/"
         with ZipFile(source_zip) as catalogue, ZipFile(deploy / filename, "w", ZIP_DEFLATED, compresslevel=9) as archive:
             for source in sorted(folder.rglob("*")):
@@ -161,13 +194,16 @@ def package_deploy(folder, config, archives):
             files = [Path(name) for name in archive.namelist()]
             if archive.testzip() is not None or {path.parts[0] for path in files} != {folder.name}:
                 raise ValueError(f"Invalid deploy ZIP {filename}")
-            if any(path.suffix.lower() in {".sh", ".xpl"} or path.name == ".DS_Store" or
-                   {"banks", "presets"}.intersection(part.lower() for part in path.parts) for path in files):
-                raise ValueError(f"Unexpected installer or preset file in {filename}")
+            if any(path.suffix.lower() == ".sh" or path.name == ".DS_Store" or
+                   "banks" in (part.lower() for part in path.parts) for path in files):
+                raise ValueError(f"Unexpected installer or bank file in {filename}")
+            xpls = [path for path in files if path.suffix.lower() == ".xpl"]
+            if len(xpls) != FACTORY_COUNT or any("-Factory-" not in p.name for p in xpls):
+                raise ValueError(f"Expected exactly {FACTORY_COUNT} Factory XPLs in {filename}")
             if [path.as_posix() for path in files if path.suffix == ".so"] != [f"{folder.name}/{config[key]}"]:
                 raise ValueError(f"Wrong binary in {filename}")
-            if f"{folder.name}/{TILE}" not in archive.namelist():
-                raise ValueError(f"Missing Sounds-tab tile in {filename}")
+            if f"{folder.name}/{TILE}" not in archive.namelist() or f"{folder.name}/{ICON}" not in archive.namelist():
+                raise ValueError(f"Missing browser images in {filename}")
 
     return [deploy / archive.name for archive in archives.values()]
 
@@ -182,7 +218,7 @@ def move_archives(archives, destination):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sdk", type=Path)
-    parser.add_argument("--skin", choices=("graphite", "toybox", "painted-lid"), default="graphite")
+    parser.add_argument("--skin", choices=("graphite", "toybox", "painted-lid"), default="painted-lid")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--deploy", action="store_true", help="write validated folder-only MPC test ZIPs")
     mode.add_argument("--release", action="store_true", help="write validated Open MPC installer ZIPs")

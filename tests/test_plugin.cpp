@@ -126,25 +126,25 @@ void parameterContract(AEffect* effect)
     std::puts("PASS: 1.0.0 UID, parameter count, IDs and order");
 }
 
-void factoryPrograms(AEffect* effect)
+void startupDefaults(AEffect* effect)
 {
     using resonator::instrumentPresets;
     static_assert(std::size(instrumentPresets) == factoryCount);
+    const auto& startup = instrumentPresets[0];
+    for (int p = 0; p < effect->numParams; ++p) {
+        const float expected = mpc::detail::self(effect)->param(p).toNormalised(startup.values[p]);
+        require(effect->getParameter(effect, p) == expected, "startup parameter matches Glass Bloom");
+    }
     std::uint64_t digest = 14695981039346656037ULL;
     const auto addByte = [&digest](std::uint8_t byte) { digest = (digest ^ byte) * 1099511628211ULL; };
     for (int i = 0; i < factoryCount; ++i) {
         const auto& preset = instrumentPresets[i];
-        require(programName(effect, i) == preset.name, "factory program name and index");
-        selectProgram(effect, i);
-        require(effect->dispatcher(effect, effGetProgram, 0, 0, nullptr, 0) == i, "factory program selects");
         for (const char* c = preset.name; *c; ++c)
             addByte(*c);
         addByte(0);
         addByte(preset.auditionNote);
         for (int p = 0; p < effect->numParams; ++p) {
             const float plain = preset.values[p];
-            const float expected = mpc::detail::self(effect)->param(p).toNormalised(plain);
-            require(effect->getParameter(effect, p) == expected, "factory program parameter");
             std::uint32_t bits;
             std::memcpy(&bits, &plain, sizeof(bits));
             for (int shift = 0; shift < 32; shift += 8)
@@ -153,7 +153,7 @@ void factoryPrograms(AEffect* effect)
     }
     // FNV-1a over names, audition notes and little-endian plain floats from the v1.0.0 tag.
     require(digest == 0xc804f25d1bdfb652ULL, "1.0.0 factory preset data");
-    selectProgram(effect, 0);
+    std::puts("PASS: startup sound matches Glass Bloom and 1.0.0 factory table intact");
 }
 
 void roundTrip(AEffect* effect)
@@ -219,52 +219,24 @@ void releasedChunk(PluginEntry entry, const fs::path& fixtures)
     std::puts("PASS: released 1.0.0 chunk restores every parameter and renders identically");
 }
 
-void bankPrograms(PluginEntry entry, const fs::path& fixtures, const fs::path& drive, const fs::path& folder)
+void postChunkGuard(PluginEntry entry)
 {
-    auto* before = entry(host);
-    require(before && before->numPrograms == factoryCount, "no banks before copying fixtures");
-    const auto persistent = drive / "MPC Documents/Resonator Banks";
-    const auto content = folder / "Content/banks/Scrap_Kit/Soft_Hits";
-    const auto local = folder / "banks";
-    fs::create_directories(persistent);
-    fs::create_directories(content);
-    fs::create_directories(local);
-    fs::copy_file(fixtures / "banks/tiny.json", persistent / "Tiny.json");
-    fs::copy_file(fixtures / "banks/loose.json", content / "Loose_Name.JSON");
-    fs::copy_file(fixtures / "banks/long-label.json", local / "Label.json");
-    std::ofstream(local / "broken.json") << "{\"params\":{\"level\":1.,}}";
-    std::ofstream(local / "other-plugin.json") << "{\"params\":{\"unrelated\":12}}";
-    std::ofstream(local / "oversized.json") << "{}";
-    fs::resize_file(local / "oversized.json", 2 * 1024 * 1024 + 1);
-    require(before->numPrograms == factoryCount, "running instances keep their original program list");
-    close(before);
-
     auto* effect = entry(host);
-    require(effect && effect->numPrograms == factoryCount + 3, "fresh instance appends three valid expansion presets");
-    factoryPrograms(effect);
-    require(programName(effect, 20) == "Bell: Paper Bell", "persistent folder and named category");
-    require(programName(effect, 21) == "Mis: 12345678901234567", "category abbreviation and UTF-8 truncation");
-    require(programName(effect, 22) == "Soft Hits: Loose Name", "nested Content bank uses folder and filename");
+    require(effect && effect->numPrograms == 1, "no built-in programs alongside XPL bank");
+    require(programName(effect, 0) == "Default", "single Default slot when no addProgram calls");
     Chunk invalid {'M', 'P', 'C', 'P'};
     require(!loadChunk(effect, invalid), "invalid chunk rejected");
-    selectProgram(effect, 20);
-    const auto& plugin = *mpc::detail::self(effect);
-    require(plugin.get(resonator::Level) == 35 && plugin.get(resonator::Head) == 3 &&
-            plugin.get(resonator::Drive) == 0 && plugin.get(resonator::Spread) == 12,
-            "preset overrides, range clamping and inherited base");
-    require(std::abs(plugin.get(resonator::Decay) - 1234) < .01f, "bank uses plain units for logarithmic parameters");
     effect->setParameter(effect, resonator::Level, .4375f);
     auto saved = saveChunk(effect);
+    effect->setParameter(effect, resonator::Level, .125f);
+    require(loadChunk(effect, saved), "loads saved state chunk");
     selectProgram(effect, 0);
-    require(effect->getParameter(effect, resonator::Level) != .4375f, "factory selection works after invalid chunk");
-    require(loadChunk(effect, saved), "loads edited expansion state");
-    selectProgram(effect, 1);
     require(effect->getParameter(effect, resonator::Level) == .4375f, "immediate effSetProgram preserves loaded chunk");
     std::this_thread::sleep_for(std::chrono::milliseconds(550));
-    selectProgram(effect, 1);
-    require(effect->dispatcher(effect, effGetProgram, 0, 0, nullptr, 0) == 1, "program selection resumes after 500 ms");
+    selectProgram(effect, 0);
+    require(effect->getParameter(effect, resonator::Level) == .4375f, "Default slot does not clobber loaded state");
     close(effect);
-    std::puts("PASS: factory presets, expansion locations and selection, malformed banks, and post-chunk guard");
+    std::puts("PASS: no built-in programs, invalid chunk rejection, and 500 ms post-chunk guard");
 }
 
 void check(PluginEntry entry, const fs::path& fixtures)
@@ -272,8 +244,9 @@ void check(PluginEntry entry, const fs::path& fixtures)
     AEffect* effect = entry(host);
     require(effect && effect->magic == kEffectMagic, "valid effect instance");
     require(effect->numOutputs == 2 && effect->numInputs == 0, "expected instrument channels");
-    require(effect->numPrograms == factoryCount, "factory program count");
+    require(effect->numPrograms == 1, "single Default program slot");
     parameterContract(effect);
+    startupDefaults(effect);
     require((effect->flags & effFlagsIsSynth) != 0, "instrument flag");
     char capability[] = "receiveVstMidiEvent";
     require(effect->dispatcher(effect, effCanDo, 0, 0, capability, 0) == 1, "accepts MIDI");
@@ -292,6 +265,7 @@ void check(PluginEntry entry, const fs::path& fixtures)
     legacyHead(effect);
     close(effect);
     releasedChunk(entry, fixtures);
+    postChunkGuard(entry);
     std::puts("PASS: instrument ABI, MIDI timing, signal and state");
 }
 
@@ -313,7 +287,6 @@ int main(int argc, char** argv)
     const auto entry = reinterpret_cast<PluginEntry>(dlsym(module, "VSTPluginMain"));
     require(entry != nullptr, "VSTPluginMain export");
     check(entry, argv[2]);
-    bankPrograms(entry, argv[2], drive, folder);
     dlclose(module);
     fs::remove_all(drive);
 }

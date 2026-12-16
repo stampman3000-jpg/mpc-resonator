@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 (unreleased)
+
+- Port Resonator to Akai MPC Plugin Builder SDK 1.2 (`"sdk-version": "1.2"`), building standalone ARMv7 (`file32`), AArch64 (`file64`), and unsigned desktop `macOS-arm64` / `macOS-intel64` libraries in one complete plugin folder.
+- Add desktop `GUI-Popout.json` (grouped with Local tabs in a single root) and `GUI-ProgramEdit.json` layouts via `tools/desktop.py`.
+- Add the round 64 × 64 `trackedit.png` Track Edit icon alongside the 270 × 110 `soundsmode.png` Sounds tile in `Plugin Skins/browser_images/`.
+- Clean up touch skins for SDK 1.2 readability (22 px+ labels, 48 × 48+ controls, plain `TUI.json` and `Q-Links.json`, matching strip frames).
+- Replace built-in `addProgram` registration and runtime JSON bank scanning with a Factory `.xpl` bank (`001-Factory-Glass Bloom.xpl` to `020-Factory-Tension Cloud.xpl`) and an offline JSON-to-`.xpl` converter (`tools/xpl.py`) that numbers converted packs from `100` after Factory. Preserves the Glass Bloom startup sound, 1.0.0 parameter/chunk compatibility, and the 500 ms post-chunk guard.
+
 ## 1.1.1
 
 - Packaging fix: 1.1.0 zips were missing the Open MPC installer, so the catalogue couldn't install them. No sound or code changes.

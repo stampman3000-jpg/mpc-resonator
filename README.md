@@ -24,13 +24,18 @@ The 1.1.0 downloads are folder-only archives for manual installation. [Resonator
 
 ## Expansion packs
 
-1. Put `.json` banks in `MPC Documents/Resonator Banks/` at the root of the drive that holds `VST2 Plugins`. This folder survives plugin updates. Resonator also scans `Content/banks/` and `banks/` inside its plugin folder.
-2. Open a fresh Resonator instance after installing or editing a bank. Expansion presets appear after the 20 factory patches in the MPC preset picker. Category labels use the form `Cat: Name`, shortened to fit.
-3. A bank can contain a `presets` array or a `candidates` array, with an optional shared `base`. Individual JSON presets also work. Use Resonator's parameter IDs and plain values in each `params` object, such as milliseconds for `decay` and percent for `level`. [Example bank](tests/fixtures/banks/tiny.json) · [Parameter IDs](dsp/Parameters.h)
+Resonator 1.2.0 uses MPC `.xpl` preset files in `Presets/` inside its plugin folder. The 20 factory patches are numbered `001-Factory-...` through `020-Factory-...` so Factory loads first.
 
-The MPC Sounds browser can show stale or missing preset names and may load the factory preset in that slot. Load expansion presets from Resonator's own preset list instead.
+Convert legacy Resonator `.json` banks offline into `.xpl` files numbered from `100` (sorting after Factory) with `tools/xpl.py`:
 
-Load individual `.xpl` presets through the MPC Sounds browser. Resonator gives a loaded state 500 ms before accepting another program selection, so the browser's follow-up message preserves the saved sound.
+```sh
+export MPC_SDK=/path/to/mpc-plugin-builder-sdk-1.2
+python3 tools/xpl.py convert /path/to/bank_or_folder --out dist
+```
+
+The converter reproduces the old loader's defaults, clamping, choice rounding, shared `base`, category rules, and `candidates`/`presets` selection rules. Copy the exported `.xpl` files into `Presets/` (keeping a backup of your packs outside the plugin folder).
+
+Resonator keeps its 500 ms post-chunk program guard so saved state and Sounds browser loads are preserved if the host sends a follow-up `effSetProgram`.
 
 ## Compatibility
 
@@ -38,25 +43,21 @@ Resonator 1.1.0 was tested on a Gen1 **MPC One running MPC OS 3.10.1** on 9 Dece
 
 ## Local build
 
-The engine needs a C++17 compiler and Make. The plugin also uses the official Akai MPC Plugin Builder SDK. The candidate was checked with SDK commit `c2a720c87dd68cec2d95fe0382099f9b279c3707`. Artwork uses Python 3.9+, Pillow, and Titillium Web from a sibling `open-mpc` checkout. Set `OPEN_MPC` or `FONT_DIR` for another location. [Akai SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk) · [Open MPC](https://github.com/open-mpc/mpc-vst-plugins)
+The engine needs a C++17 compiler and Make. The plugin uses Akai MPC Plugin Builder SDK 1.2 (commit `0e1866d2bb7d7527b4a1bde532aa754516bd0544`). Artwork uses Python 3.9+, Pillow, and Titillium Web from a sibling `open-mpc` checkout. Set `OPEN_MPC` or `FONT_DIR` for another location. [Akai SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk) · [Open MPC](https://github.com/open-mpc/mpc-vst-plugins)
 
 ```sh
 make test
 make renders
-export MPC_SDK=/path/to/mpc-plugin-builder-sdk
+export MPC_SDK=/path/to/mpc-plugin-builder-sdk-1.2
 make test-plugin
-make ui
 bash tools/build_all.sh
+bash tools/build_all.sh --deploy
 bash tools/build_all.sh --release
 ```
 
-`make toybox` renders the three wooden studies and the playable Toybox skin. `SKIN=toybox bash tools/build_all.sh` packages that skin in the two `-toybox-candidate-` archives. The [art sources and prompts](docs/ui-drafts/toybox-assets/README.md) list the local image inputs.
+`bash tools/build_all.sh` runs the native engine, VST2 ABI, `host_sim`, Factory XPL, offline converter and Docker ARMv7/AArch64 checks, and builds one complete SDK 1.2 plugin folder at `plugin/Resonator/build/Stampman3000 - VST - Resonator/` containing `file32`, `file64`, unsigned `macOS-arm64` and `macOS-intel64`, shared `Plugin Skins/` (touch + desktop `GUI-Popout.json` / `GUI-ProgramEdit.json` + `browser_images/soundsmode.png` and `trackedit.png`), and the 20 Factory `.xpl` presets in `Presets/`. It defaults to Painted Lid; set `SKIN=graphite` or `SKIN=toybox` for alternate skins.
 
-`make painted-lid` renders the brown-wood Painted Lid panel and its skin bindings. `SKIN=painted-lid bash tools/build_all.sh` packages it in the `-painted-lid-candidate-` archives.
-
-`build_all.sh` uses local Docker images `arm32v7/gcc:11-bullseye`, `arm64v8/gcc:12-bookworm` and `python:3.11-slim`. It runs the engine, VST2 ABI and SDK host simulator tests on both targets, validates the staged instrument, and writes one archive per architecture to `dist/`. ARMv7 uses `-march=armv7-a -mtune=cortex-a17 -mfpu=neon-vfpv4 -mfloat-abi=hard`. AArch64 uses `-march=armv8-a -mtune=cortex-a55`. Both use `-O3`, static GCC and C++ runtimes, and the SDK export map. Native and ARMv7 benchmark logs go under `build/`.
-
-The default graphite candidates carry `-candidate-` in their filenames and include `INSTALL.txt` and an optional registration entry. Gen1 uses `pluginList-arm` and Gen2 uses `pluginList-arm-64bit`. Use `--release` for the Open MPC installer archives or `--deploy` for folder-only test archives. Both options default to Painted Lid and use the local Open MPC checkout. All packages use scripted UI version `0.1.0.0`.
+`--deploy` writes folder-only Gen1 (`file32`) and Gen2 (`file64`) hardware zips to `dist/`. `--release` writes Open MPC installer archives validated with `catalog_check.py --catalog`. Hardware zips drop desktop library keys and bundles and carry only the matching ARM binary and the 20 Factory `.xpl` files. All packages use scripted UI version `0.1.0.0`.
 
 ## Audition files
 
