@@ -11,8 +11,8 @@ from artwork import Panel, ROOT, SCALE, face, pixels
 
 SOURCES = ROOT / "docs/ui-drafts/toybox-assets"
 KEY_SIZE = (130, 111)
-KNOB_SIZE = (72, 66)
-FADER_SIZE = (120, 55)
+KNOB_SIZE = (68, 60)
+FADER_SIZE = (120, 52)
 FADERS = {"Position", "FM Amount", "Spread", "Level", "Drive"}
 LID_PRINT = "#f2e4c6"
 
@@ -231,25 +231,25 @@ def paste_part(p, part, cx, cy, width, height, rotation=0):
 def dial(draft, value):
     p = Panel(KNOB_SIZE)
     _, _, _, _, accent = COLORS[draft]
-    cx, cy = 36, 33
-    p.disk(cx, cy + 1, 29, "#1c2a24", "#929272")
+    cx, cy = 34, 30
+    p.disk(cx, cy + 1, 27, "#1c2a24", "#929272")
     for i in range(9):
         angle = (141 + 258 * i / 8) * pi / 180
         dot = accent if i / 8 <= value else "#566e5d"
-        p.line([(cx + r * cos(angle), cy + r * sin(angle)) for r in (26, 29)], dot)
-    paste_part(p, hardware({"D": 0, "E": 4, "F": 2}[draft]), cx, cy - 1, 47, 47, 130 - 260 * value)
+        p.line([(cx + r * cos(angle), cy + r * sin(angle)) for r in (24, 27)], dot)
+    paste_part(p, hardware({"D": 0, "E": 4, "F": 2}[draft]), cx, cy - 1, 44, 44, 130 - 260 * value)
     return p.result()
 
 
 def fader(draft, value):
     p = Panel(FADER_SIZE)
     _, _, _, _, accent = COLORS[draft]
-    p.rect((7, 18, 113, 37), "#161c17", "#99916f", radius=7)
-    p.line([(15, 27), (105, 27)], "#546e58", 3)
-    p.line([(15, 27), (15 + 90 * value, 27)], accent, 2)
+    p.rect((7, 17, 113, 36), "#161c17", "#99916f", radius=7)
+    p.line([(15, 26), (105, 26)], "#546e58", 3)
+    p.line([(15, 26), (15 + 90 * value, 26)], accent, 2)
     for x in range(14, 108, 15):
-        p.line([(x, 14), (x, 10)], "#c2c1a5")
-    paste_part(p, hardware(1 if draft == "D" else 3), 16 + 88 * value, 27, 27, 33)
+        p.line([(x, 13), (x, 9)], "#c2c1a5")
+    paste_part(p, hardware(1 if draft == "D" else 3), 16 + 88 * value, 26, 27, 33)
     return p.result()
 
 
@@ -283,3 +283,21 @@ def write_sounds_tile(skin):
     images = skin / "browser_images"
     images.mkdir(parents=True, exist_ok=True)
     p.result().convert("RGB").save(images / "soundsmode.png", optimize=True)
+    write_track_edit_icon(images)
+
+
+def write_track_edit_icon(images):
+    """Render the round 64 x 64 Track Edit icon in Painted Lid's wood and slate-blue palette."""
+    from skin_art import track_edit_icon
+
+    grain, dark, light, blue, cream = COLORS["F"]
+    badge = Panel((128, 128), "#243d52")
+    if (SOURCES / f"{grain}.jpg").is_file():
+        wood(badge, (0, 0, 128, 128), grain, "#6e4b2c", "#d9ad73", 0, turn=True)
+    else:
+        badge.rect((0, 0, 128, 128), "#c5985f")
+    # Warm painted wood rim framing the Painted Lid slate-blue felt disc.
+    badge.disk(64, 64, 52, blue, cream)
+    badge.disk(64, 64, 46, None, "#b89970")
+    images.mkdir(parents=True, exist_ok=True)
+    track_edit_icon(badge.result(), str(images / "trackedit.png"), glow="auto")

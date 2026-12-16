@@ -100,14 +100,14 @@ def plate(draft, title, rows, groups):
             tape(p, caption, x + w / 2, y + 11, ticket_width, 22, 12 if name == "Head" else 14,
                  (-3, 1, 2, 0, -1)[i % 5], paper="#e4dcc4")
             well, edge = "#152720", "#526552"
-        p.rect((x + w / 2 - 43, y + h - 30, x + w / 2 + 43, y + h - 7), well, edge, radius=4)
+        p.rect((x + w / 2 - 48, y + h - 29, x + w / 2 + 48, y + h - 3), well, edge, radius=4)
     return p
 
 
 def control_art(name, w, h):
     width, height = FADER_SIZE if name in FADERS else KNOB_SIZE
-    y = 32 if name in FADERS else 24
-    return ((w - width) // 2, min(y, h - 24 - height), width, height)
+    y = 26 if name in FADERS else 20
+    return ((w - width) // 2, min(y, h - 28 - height), width, height)
 
 
 def preview(draft, rows, parameters):
@@ -126,7 +126,7 @@ def preview(draft, rows, parameters):
         f = fader if name in FADERS else dial
         widget_x, widget_y, _, _ = control_art(name, w, h)
         paste(p, f(draft, param["default"]), x + widget_x, y + widget_y)
-        p.text(param["display"] + param["label"], x + w / 2, y + h - 20, 18, COLORS[draft][-1], "Bold", "mm")
+        p.text(param["display"] + param["label"], x + w / 2, y + h - 16, 18, COLORS[draft][-1], "Bold", "mm")
     folder = ROOT / "docs/ui-drafts" / draft
     folder.mkdir(parents=True, exist_ok=True)
     p.result().save(folder / "preview.png", optimize=True)
@@ -149,11 +149,11 @@ def parameter_control(ui, draft, parameter, w, h):
     film = ui.knob_filmstrip_data("fader.png" if name in FADERS else "dial.png", FRAMES,
                                 "Horizontal" if name in FADERS else "Vertical")
     accent = argb(COLORS[draft][-1])
-    value = ui.label_data("Value", accent, 19, "horizontallyCentred verticallyCentred")
+    value = ui.label_data("Value", accent, 22, "horizontallyCentred verticallyCentred")
     children = [
         ui.entry("focus", "Focus", ui.focus_data(accent), bounds(0, 0, w, h), "No", "Show", "WhenFocussed"),
         ui.entry("handle", "Knob", film, bounds(*control_art(name, w, h)), "No", "Show", "Always"),
-        ui.entry("value", "Label", value, bounds(0, h - 30, w, 22), "No", "Show", "Always"),
+        ui.entry("value", "Label", value, bounds(0, h - 28, w, 26), "No", "Show", "Always"),
     ]
     return ui.component_definition(ui.control_actions(overlay), children, "00000000")
 
@@ -203,9 +203,9 @@ def skin(ui, directory, draft, title, pages, parameters, quick):
     page = obj(("version", 1), ("componentDefinitions", defs), ("replacementStrings", replacements),
                ("info", obj(("version", 1), ("type", "CompleteDescription"))), ("tabs", tabs))
     (directory / "TUI.json").write_text(ui.dump_json(obj(("pageData", page))) + "\n")
-    for suffix in ("", " - 8by1"):
-        mapping = qlinks(ui, pages, parameters, quick, bool(suffix))
-        (directory / f"Q-Links{suffix}.json").write_text(json.dumps(mapping, indent=2) + "\n")
+    mapping = qlinks(ui, pages, parameters, quick, False)
+    (directory / "Q-Links.json").write_text(json.dumps(mapping, indent=2) + "\n")
+    (directory / "Q-Links - 8by1.json").unlink(missing_ok=True)
 
 
 def main():
@@ -213,6 +213,7 @@ def main():
     parser.add_argument("--sdk", type=Path, required=True)
     parser.add_argument("--instrument", type=Path, required=True)
     parser.add_argument("--skin", choices=SKIN_DRAFTS, default="toybox")
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     sys.path.insert(0, str(args.sdk.resolve() / "tools"))
     import gen_ui as ui
@@ -221,9 +222,9 @@ def main():
     draft = SKIN_DRAFTS[args.skin]
     for study in "DEF" if draft == "D" else draft:
         preview(study, PLAY, instrument)
-    output = ROOT / "build" / f"skins-{args.skin}"
+    target = args.out if args.out else ROOT / "build" / f"skins-{args.skin}" / "Resonator"
     tab = "TOYBOX" if draft == "D" else "LID"
-    skin(ui, output / "Resonator", draft, "Resonator", ((tab, PLAY, GROUPS),
+    skin(ui, target, draft, "Resonator", ((tab, PLAY, GROUPS),
          ("BENCH", BENCH, ("SHAPES", "TOUCH", "MATERIAL", "OUTPUT"))), instrument,
          ("Decay", "Hardness", "Position", "FM Amount", "Body", "Head", "Exciter", "Damping"))
 

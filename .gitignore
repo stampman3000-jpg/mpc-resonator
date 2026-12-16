@@ -1,5 +1,8 @@
 /build/
+/build_tests/
 /dist/
+/plugin/Resonator/build/
+/docs/previews/
 __pycache__/
 .DS_Store
 *.dylib

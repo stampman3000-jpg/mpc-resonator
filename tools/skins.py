@@ -54,8 +54,8 @@ def component(ui, name, overlay, width, height):
         ui.entry("focus", "Focus", ui.focus_data(accent), bounds(0, 0, width, height), "No", "Show", "WhenFocussed"),
         ui.entry("encoder", "Knob", ui.knob_filmstrip_data("encoder.png", DIAL_FRAMES),
                  bounds(0, 4, DIAL, DIAL), "No", "Show", "Always"),
-        ui.entry("label", "Label", ui.label_data("Text", dim, 18, "left verticallyCentred", name.upper()),
-                 bounds(85, 10, width - 85, 26), "No", "Show", "Always"),
+        ui.entry("label", "Label", ui.label_data("Text", dim, 22, "left verticallyCentred", name.upper()),
+                 bounds(85, 6, width - 85, 28), "No", "Show", "Always"),
         ui.entry("value", "Label", ui.label_data("Value", accent if overlay == "menu overlay" else ink,
                                                 27, "left verticallyCentred"),
                  bounds(85, 34, width - 85, 36), "No", "Show", "Always"),
@@ -126,9 +126,9 @@ def skin(ui, directory, title, tabs, parameters, quick, face_strip, body_strip):
     page = obj(("version", 1), ("componentDefinitions", components), ("replacementStrings", replacements),
                ("info", info), ("tabs", rendered_tabs))
     (directory / "TUI.json").write_text(ui.dump_json(obj(("pageData", page))) + "\n")
-    for suffix in ("", " - 8by1"):
-        data = qlinks(ui, tabs, parameters, quick, bool(suffix))
-        (directory / f"Q-Links{suffix}.json").write_text(json.dumps(data, indent=2) + "\n")
+    data = qlinks(ui, tabs, parameters, quick, False)
+    (directory / "Q-Links.json").write_text(json.dumps(data, indent=2) + "\n")
+    (directory / "Q-Links - 8by1.json").unlink(missing_ok=True)
 
 
 def read_params(path):
@@ -140,6 +140,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sdk", type=Path, required=True)
     parser.add_argument("--instrument", type=Path, required=True)
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     sys.path.insert(0, str(args.sdk.resolve() / "tools"))
     import gen_ui as ui
@@ -153,7 +154,8 @@ def main():
     image_strip([body_graph(body) for body in instrument["Body"]["choices"]], assets / "body-modes.png")
     face_strip = (assets / "encoder.png").read_bytes()
     body_strip = (assets / "body-modes.png").read_bytes()
-    skin(ui, assets / "Resonator", "Resonator", (("PLAY", PLAY, PLAY_GROUPS), ("TRIM", TRIM, TRIM_GROUPS)),
+    target = args.out if args.out else assets / "Resonator"
+    skin(ui, target, "Resonator", (("PLAY", PLAY, PLAY_GROUPS), ("TRIM", TRIM, TRIM_GROUPS)),
          instrument, ("Decay", "Hardness", "Position", "FM Amount", "Body", "Exciter", "Damping", "Tone"),
          face_strip, body_strip)
 
