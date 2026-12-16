@@ -1,13 +1,10 @@
-#include "BankLoader.h"
-#include "Engine.h"
-#include "Presets.h"
+#include "../dsp/Engine.h"
+#include "../dsp/Presets.h"
 #include "mpc_plugin.h"
-#include "mpc_resources.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstring>
-#include <vector>
 
 namespace {
 
@@ -28,7 +25,7 @@ mpc::PluginInfo pluginInfo()
     info.name = "Resonator";
     info.vendor = "Stampman3000";
     info.uniqueId = MPC_FOURCC('R', 's', 'n', '1');
-    info.version = 1110;
+    info.version = 1200;
     info.isInstrument = true;
     info.numInputs = 0;
     info.numOutputs = 2;
@@ -59,11 +56,6 @@ public:
         const auto& initial = instrumentPresets[0].values;
         for (std::size_t id = 0; id < ParameterCount; ++id)
             addParam(registerParam(id, initial[id]));
-        for (const auto& preset : instrumentPresets)
-            addProgram(preset.name, std::vector<float>(preset.values.begin(), preset.values.end()));
-        for (const auto& preset : loadExpansionPresets(mpc::detail::computePluginFolder()))
-            addProgram(preset.programName().c_str(), {preset.values.begin(), preset.values.end()});
-        setProgram(0);
         lastNormalised_.fill(-1.0f);
     }
 

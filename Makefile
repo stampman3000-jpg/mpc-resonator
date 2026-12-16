@@ -52,7 +52,7 @@ $(BUILD)/plugin/Plugin.o: plugin/Plugin.cpp | sdk-check
 	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -isystem "$(MPC_SDK)/framework" -c $< -o $@
 
-$(SYNTH): $(ENGINE) $(BUILD)/plugin/Plugin.o $(BUILD)/plugin/BankLoader.o
+$(SYNTH): $(ENGINE) $(BUILD)/plugin/Plugin.o
 	$(CXX) $(ARCH_FLAGS) $(LDFLAGS) $(SHARED) $^ $(LDLIBS) -o $@
 
 $(BUILD)/%.o: %.cpp
@@ -77,6 +77,6 @@ $(BUILD)/host_sim: $(MPC_SDK)/tools/host-sim/host_sim.cpp | sdk-check
 	$(CXX) -std=c++17 -O2 $(ARCH_FLAGS) $< -ldl -pthread -o $@
 
 -include $(ENGINE:.o=.d)
--include $(BUILD)/plugin/Plugin.d $(BUILD)/plugin/BankLoader.d
+-include $(BUILD)/plugin/Plugin.d
 -include $(BUILD)/tests/test_engine.d $(BUILD)/tests/bench_engine.d $(BUILD)/tests/test_plugin.d
 -include $(BUILD)/tools/render_presets.d
