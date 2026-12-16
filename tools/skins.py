@@ -126,9 +126,9 @@ def skin(ui, directory, title, tabs, parameters, quick, face_strip, body_strip):
     page = obj(("version", 1), ("componentDefinitions", components), ("replacementStrings", replacements),
                ("info", info), ("tabs", rendered_tabs))
     (directory / "TUI.json").write_text(ui.dump_json(obj(("pageData", page))) + "\n")
-    data = qlinks(ui, tabs, parameters, quick, False)
-    (directory / "Q-Links.json").write_text(json.dumps(data, indent=2) + "\n")
-    (directory / "Q-Links - 8by1.json").unlink(missing_ok=True)
+    for suffix in ("", " - 8by1"):
+        data = qlinks(ui, tabs, parameters, quick, bool(suffix))
+        (directory / f"Q-Links{suffix}.json").write_text(json.dumps(data, indent=2) + "\n")
 
 
 def read_params(path):

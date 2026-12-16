@@ -272,10 +272,34 @@ def previous_exports(output, folder, manifest, sdk):
     return exports
 
 
-def convert(source_path, output_root=ROOT / "dist", sdk_dir=None, folder_name=None, first_number=100, project=PROJECT):
-    """Convert a legacy Resonator JSON bank file or directory into numbered .xpl files."""
-    sdk = _sdk_presets(sdk_dir or os.environ["MPC_SDK"])
+def convert(source_path, output_root=ROOT / "dist", sdk_dir=None, folder_name=None,
+            first_number=100, project=PROJECT, *, banks_root=False):
+    """Export a legacy pack, or export each pack from a banks root."""
     source_path = Path(source_path)
+    if source_path.is_dir() and (banks_root or source_path.name.casefold() in {"resonator banks", "banks"}):
+        if folder_name is not None:
+            raise ValueError("--folder applies to a single pack")
+        packs = []
+        for child in sorted(source_path.iterdir()):
+            if child.name.startswith(".") or child.is_symlink():
+                continue
+            if child.is_dir():
+                presets = scan_legacy_directory(child)
+            elif child.suffix.lower() == ".json":
+                presets = load_legacy_file(child)
+            else:
+                continue
+            if presets:
+                packs.append((clean_filename_stem(child.name if child.is_dir() else child.stem), presets))
+        if not packs:
+            raise ValueError(f"No valid Resonator presets found in {source_path}")
+        names = [name.casefold() for name, _ in packs]
+        if len(set(names)) != len(names):
+            raise ValueError(f"Duplicate pack names after filename cleanup in {source_path}")
+        sdk = _sdk_presets(sdk_dir or os.environ["MPC_SDK"])
+        return [export_pack(presets, name, output_root, first_number, project, sdk) for name, presets in packs]
+
+    sdk = _sdk_presets(sdk_dir or os.environ["MPC_SDK"])
     if source_path.is_dir():
         raw_presets = scan_legacy_directory(source_path)
         default_folder = clean_filename_stem(source_path.name)
@@ -283,12 +307,15 @@ def convert(source_path, output_root=ROOT / "dist", sdk_dir=None, folder_name=No
         raw_presets = load_legacy_file(source_path)
         default_folder = clean_filename_stem(source_path.stem)
 
-    folder = clean_label(folder_name or default_folder)
-    if not folder or folder.lower() == "factory":
-        raise ValueError("Use a pack name other than 'Factory' containing valid filename characters")
     if not raw_presets:
         raise ValueError(f"No valid Resonator presets found in {source_path}")
+    return export_pack(raw_presets, folder_name or default_folder, output_root, first_number, project, sdk)
 
+
+def export_pack(raw_presets, folder_name, output_root, first_number, project, sdk):
+    folder = clean_label(folder_name)
+    if not folder or folder.lower() == "factory":
+        raise ValueError("Use a pack name other than 'Factory' containing valid filename characters")
     entries = []
     for item in raw_presets:
         name = clean_label(item["name"])
@@ -346,6 +373,7 @@ def main():
     conv = sub.add_parser("convert", help="Convert a legacy JSON bank file or directory to .xpl files")
     conv.add_argument("source", type=Path)
     conv.add_argument("--out", type=Path, default=ROOT / "dist")
+    conv.add_argument("--banks-root", action="store_true", help="treat a custom directory as a banks root")
     conv.add_argument("--folder", type=str, default=None)
     conv.add_argument("--first-number", type=int, default=100)
     conv.add_argument("--sdk", type=Path, default=None)
@@ -354,7 +382,7 @@ def main():
         write_factory_presets_json()
     else:
         convert(args.source, output_root=args.out, sdk_dir=args.sdk,
-                folder_name=args.folder, first_number=args.first_number)
+                folder_name=args.folder, first_number=args.first_number, banks_root=args.banks_root)
 
 
 if __name__ == "__main__":

@@ -203,9 +203,9 @@ def skin(ui, directory, draft, title, pages, parameters, quick):
     page = obj(("version", 1), ("componentDefinitions", defs), ("replacementStrings", replacements),
                ("info", obj(("version", 1), ("type", "CompleteDescription"))), ("tabs", tabs))
     (directory / "TUI.json").write_text(ui.dump_json(obj(("pageData", page))) + "\n")
-    mapping = qlinks(ui, pages, parameters, quick, False)
-    (directory / "Q-Links.json").write_text(json.dumps(mapping, indent=2) + "\n")
-    (directory / "Q-Links - 8by1.json").unlink(missing_ok=True)
+    for suffix in ("", " - 8by1"):
+        mapping = qlinks(ui, pages, parameters, quick, bool(suffix))
+        (directory / f"Q-Links{suffix}.json").write_text(json.dumps(mapping, indent=2) + "\n")
 
 
 def main():

@@ -22,18 +22,32 @@ For **1.1.1**, choose the zip for your MPC and follow its `INSTALL.md`. To insta
 
 The 1.1.0 downloads are folder-only archives for manual installation. [Resonator catalogue page](https://open-mpc.github.io/p/resonator.html) · [Resonator 1.1.0](https://github.com/stampman3000-jpg/mpc-resonator/releases/tag/v1.1.0)
 
+## Mac desktop (advanced)
+
+Use MPC Desktop 3.10.2 or later. Use the plugin folder under `portable/` in either Resonator 1.2.0 catalogue ZIP. Copy the plugin folder into `MPC 3/VST2 Plugins` inside your Documents folder. The Apple silicon binaries have linker-generated ad-hoc signatures. The Intel binaries are unsigned. These builds have no Developer ID or notarization.
+
+If macOS blocks the downloaded plugin, remove quarantine in Terminal for plugins you trust:
+
+```sh
+xattr -dr com.apple.quarantine "<your Documents folder>/MPC 3/VST2 Plugins/Stampman3000 - VST - Resonator"
+```
+
+Then choose **Tools > Rescan 'External' Plugins** or restart MPC Desktop.
+
 ## Expansion packs
 
 Resonator 1.2.0 uses MPC `.xpl` preset files in `Presets/` inside its plugin folder. The 20 factory patches are numbered `001-Factory-...` through `020-Factory-...` so Factory loads first.
 
-Convert legacy Resonator `.json` banks offline into `.xpl` files numbered from `100` (sorting after Factory) with `tools/xpl.py`:
+Back up your legacy JSON first. Convert the banks root, one pack folder, or one JSON file into `.xpl` files numbered from `100`, after Factory.
 
 ```sh
 export MPC_SDK=/path/to/mpc-plugin-builder-sdk-1.2
-python3 tools/xpl.py convert /path/to/bank_or_folder --out dist
+python3 tools/xpl.py convert "/path/to/MPC Documents/Resonator Banks" --out dist
+python3 tools/xpl.py convert "/path/to/MPC Documents/Resonator Banks/My Pack" --out dist
+python3 tools/xpl.py convert "/path/to/My Pack.json" --out dist
 ```
 
-The converter reproduces the old loader's defaults, clamping, choice rounding, shared `base`, category rules, and `candidates`/`presets` selection rules. Copy the exported `.xpl` files into `Presets/` (keeping a backup of your packs outside the plugin folder).
+The converter reproduces the old loader's defaults, clamping, choice rounding, shared `base`, category rules, and `candidates`/`presets` selection rules. A root named `Resonator Banks` or `banks` is detected automatically. Use `--banks-root` for a custom root. Each pack keeps its own name. Copy the exported `.xpl` files from each pack directory under `dist/` into Resonator's `Presets/` folder alongside Factory.
 
 Resonator keeps its 500 ms post-chunk program guard so saved state and Sounds browser loads are preserved if the host sends a follow-up `effSetProgram`.
 

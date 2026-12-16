@@ -14,6 +14,7 @@ from textwrap import fill
 from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from catalog_desktop import include_desktop
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "plugin/Resonator"
@@ -151,7 +152,7 @@ actual absolute drive path. Preserve existing entries and settings.
     print(zip_path.relative_to(ROOT), flush=True)
 
 
-def catalogue_archives(folder, config, open_mpc):
+def catalogue_archives(folder, config, open_mpc, include_mac):
     tools = open_mpc / "tools"
     version = config["version"]
     stem = f"{config['name']}-{version}"
@@ -160,6 +161,13 @@ def catalogue_archives(folder, config, open_mpc):
                     "--version", version, "--id", "resonator", "--repo", SOURCE_REPO,
                     "--license", "MIT", "-o", str(release)], check=True)
     archives = {arch: release / f"{stem}-mpc-{arch}.zip" for arch in ARCHES}
+    if include_mac:
+        sdk_bundle = PROJECT / "build" / folder.name
+        built = json.loads((sdk_bundle / "plugin.json").read_text())
+        if any(built[field] != config[field] for field in ("name", "manufacturer", "uid", "version")):
+            raise ValueError("built plugin.json differs from source")
+        for archive in archives.values():
+            include_desktop(archive, sdk_bundle, built)
     for archive in archives.values():
         subprocess.run([sys.executable, "-B", str(tools / "catalog_check.py"), str(archive),
                         "--catalog", "--require-portable", "--expect-id", "resonator",
@@ -172,9 +180,11 @@ def package_deploy(folder, config, archives):
     stem = f"{config['name']}-{config['version']}"
     deploy = folder.parent / "deploy"
     deploy.mkdir()
+    paths = []
     for arch, (key, _) in ARCHES.items():
         source_zip = archives[arch]
-        filename = source_zip.name
+        generation = "Gen1" if key == "file32" else "Gen2"
+        filename = f"{stem}-{generation}.zip"
         other_key = "file64" if key == "file32" else "file32"
         manifest = hardware_manifest(config, key)
         prefix = f"{stem}/portable/{folder.name}/"
@@ -205,7 +215,9 @@ def package_deploy(folder, config, archives):
             if f"{folder.name}/{TILE}" not in archive.namelist() or f"{folder.name}/{ICON}" not in archive.namelist():
                 raise ValueError(f"Missing browser images in {filename}")
 
-    return [deploy / archive.name for archive in archives.values()]
+        paths.append(deploy / filename)
+
+    return paths
 
 
 def move_archives(archives, destination):
@@ -231,7 +243,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="candidate-", dir=ROOT / "build") as temporary:
         folder, config = stage(sdk, Path(temporary), skin_dir)
         if args.deploy or args.release:
-            archives = catalogue_archives(folder, config, args.open_mpc.resolve())
+            archives = catalogue_archives(folder, config, args.open_mpc.resolve(), include_mac=args.release)
             move_archives(package_deploy(folder, config, archives) if args.deploy else archives.values(), out)
         else:
             for arch in ARCHES:

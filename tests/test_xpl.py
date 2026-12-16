@@ -118,6 +118,16 @@ def main():
         after = sorted(p.name for p in out_dir.glob("*.xpl"))
         assert user_file.name in after and "001-Scrap Kit-Bell-Old Export.xpl" not in after
         assert user_file.read_text() == "User file"
+
+        banks = scratch / "Resonator Banks"
+        banks.mkdir()
+        tree.rename(banks / tree.name)
+        (banks / "File Pack.json").write_text('{"name":"Hit","params":{"level":71}}')
+        outputs = convert(banks, output_root=scratch / "root-out", sdk_dir=SDK)
+        assert {path.name for path in outputs} == {"File Pack", "Scrap Kit"}
+        assert (scratch / "root-out/File Pack/100-File Pack-Hit.xpl").is_file()
+        assert sorted(p.name for p in (scratch / "root-out/Scrap Kit").glob("*.xpl")) == exported
+        print("PASS  Banks root keeps the separate JSON file and folder pack names")
         print("PASS: offline JSON-to-XPL converter matches BankLoader rules, sorts after Factory, and preserves user files")
 
 
