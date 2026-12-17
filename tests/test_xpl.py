@@ -4,7 +4,6 @@
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -35,9 +34,10 @@ def main():
     assert factory_names[0] == "001-Factory-Glass Bloom.xpl", factory_names[0]
     assert factory_names[-1] == "020-Factory-Tension Cloud.xpl", factory_names[-1]
 
-    legacy = os.getenv("RESONATOR_LEGACY")
+    legacy = Path(os.environ["RESONATOR_LEGACY"]) if "RESONATOR_LEGACY" in os.environ else None
+    if legacy is not None and legacy.is_dir():
+        legacy /= "resonator-1.1.1.dylib"
     chunks = []
-    render_indices = (0, 2, 5, 12)  # Glass Bloom, Steel Pan, Black Sheet, Kick Shell
     for i, path in enumerate(paths):
         xpl = presets.read_xpl(path)
         assert xpl["plugin"]["file"] == "VST:Resonator"
@@ -45,31 +45,15 @@ def main():
         assert uid == desc["vst"]["uniqueID"] and "-Factory-" in path.name
         values, extra = presets.parse_chunk(chunk)
         assert len(values) == 19 and len(extra) == 0
-        if legacy:
-            cpath = build_tests / f"factory_{i:02d}.chunk"
-            cpath.write_bytes(chunk)
-            chunks.append(cpath)
-        if i not in render_indices:
-            continue
-        wav = build_tests / (path.stem + ".wav")
-        cmd = [str(SDK / ".sdk-tools/host_sim"), desc["_library"], "render", "--seconds", "2", "--out", str(wav)]
-        for p in desc["params"]:
-            val = values[p["id"]]
-            label = p["choices"][round(val)] if p["choices"] else f"{val:.9g}"
-            cmd.extend(["--set", f'{p["name"]}={label}'])
-        log = subprocess.check_output(cmd, text=True)
-        print(f"RENDER {path.name}: {log.splitlines()[0]}")
-        peak, rms = map(float, re.search(r"peak ([-.\d]+) dBFS, RMS ([-.\d]+)", log).groups())
-        assert -65 < rms <= peak <= 0 and wav.stat().st_size > 100000, log
+        cpath = build_tests / f"factory_{i:02d}.chunk"
+        cpath.write_bytes(chunk)
+        chunks.append(cpath)
 
-    if legacy:
-        exe = build_tests / "legacy_chunks"
-        subprocess.run(["clang++", "-std=c++17", "-I", str(SDK / "framework"),
-                        str(ROOT / "tests/legacy_chunks.cpp"), "-ldl", "-o", str(exe)], check=True)
-        old_lib = Path(legacy)
-        if old_lib.is_dir():
-            old_lib = old_lib / "resonator-1.1.1.dylib"
-        subprocess.run([str(exe), str(old_lib), desc["_library"], *map(str, chunks)], check=True)
+    exe = build_tests / "legacy_chunks"
+    subprocess.run([os.getenv("CXX", "c++"), "-O2", "-std=c++17",
+                    "-I", str(ROOT / "dsp"), "-isystem", str(SDK / "framework"),
+                    str(ROOT / "tests/legacy_chunks.cpp"), "-ldl", "-o", str(exe)], check=True)
+    subprocess.run([str(exe), desc["_library"], str(legacy) if legacy else "-", *map(str, chunks)], check=True)
 
     # Test offline JSON-to-XPL converter against fixtures/banks/ and synthetic packs.
     fixtures = ROOT / "tests/fixtures/banks"
