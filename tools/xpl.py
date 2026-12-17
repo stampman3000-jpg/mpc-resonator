@@ -272,8 +272,12 @@ def previous_exports(output, folder, manifest, sdk):
     return exports
 
 
+def factory_count(project=PROJECT):
+    return len(json.loads((project / "presets/presets.json").read_text(encoding="utf-8"))["presets"])
+
+
 def convert(source_path, output_root=ROOT / "dist", sdk_dir=None, folder_name=None,
-            first_number=100, project=PROJECT, *, banks_root=False):
+            first_number=None, project=PROJECT, *, banks_root=False):
     """Export a legacy pack, or export each pack from a banks root."""
     source_path = Path(source_path)
     if source_path.is_dir() and (banks_root or source_path.name.casefold() in {"resonator banks", "banks"}):
@@ -297,7 +301,12 @@ def convert(source_path, output_root=ROOT / "dist", sdk_dir=None, folder_name=No
         if len(set(names)) != len(names):
             raise ValueError(f"Duplicate pack names after filename cleanup in {source_path}")
         sdk = _sdk_presets(sdk_dir or os.environ["MPC_SDK"])
-        return [export_pack(presets, name, output_root, first_number, project, sdk) for name, presets in packs]
+        next_number = factory_count(project) + 1 if first_number is None else int(first_number)
+        outputs = []
+        for name, presets in packs:
+            outputs.append(export_pack(presets, name, output_root, next_number, project, sdk))
+            next_number += len(presets)
+        return outputs
 
     sdk = _sdk_presets(sdk_dir or os.environ["MPC_SDK"])
     if source_path.is_dir():
@@ -326,24 +335,17 @@ def export_pack(raw_presets, folder_name, output_root, first_number, project, sd
         name = clean_label(item["name"])
         if not name:
             name = "Preset"
-        cat = clean_label(item.get("category", ""))
-        entry = {"name": name, "values": format_preset_values(item["values"])}
-        if flat or not cat or cat.lower() in ("user", folder.lower()):
-            entry["folder"] = folder
-        else:
-            entry["group"] = folder
-            entry["folder"] = cat
+        entry = {"name": name, "folder": folder, "values": format_preset_values(item["values"])}
         entries.append(entry)
 
     check_unique_entries(entries)
 
-    # MPC sorts full filenames and loads the first XPL on instantiation.
-    # Keep converted packs numbered from 100+ (same width across the pack) so Factory (001-020) sorts first.
-    start = first_number
-    while start + len(entries) - 1 >= start * 10:
-        start *= 10
-    if flat and (start < 100 or start + len(entries) - 1 > 99999):
-        raise ValueError("prefix must be at least 100 and leave room for the whole bank")
+    # MPC's scrollable preset list stops at a gap in the numbers. Number on
+    # straight after Factory (001-020 -> 021+) with no gap.
+    min_start = factory_count(project) + 1
+    start = min_start if first_number is None else int(first_number)
+    if start < min_start or start + len(entries) - 1 > 99999:
+        raise ValueError(f"start must be at least {min_start} and leave room for the whole bank")
     entries[0]["number"] = start
 
     output = Path(output_root) if flat else Path(output_root) / folder
@@ -396,7 +398,8 @@ def main():
     conv.add_argument("--out", type=Path, default=ROOT / "dist")
     conv.add_argument("--banks-root", action="store_true", help="treat a custom directory as a banks root")
     conv.add_argument("--folder", type=str, default=None)
-    conv.add_argument("--first-number", type=int, default=100)
+    conv.add_argument("--start", "--first-number", dest="first_number", type=int, default=None,
+                      help="first preset number (default: 21, right after Factory; pass when stacking packs)")
     conv.add_argument("--sdk", type=Path, default=None)
     args = parser.parse_args()
     if args.command == "factory":

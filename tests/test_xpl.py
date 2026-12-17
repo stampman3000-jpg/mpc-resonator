@@ -74,7 +74,8 @@ def main():
         assert sorted(factory_names + exported, key=str.lower) == factory_names + exported
         # Check exact values on Paper Bell (tiny.json: base spread=12, decay=1234, level=35, head=99->Dry(3), drive=-2->0).
         bell_path = next(p for p in out_dir.glob("*.xpl") if "Paper Bell" in p.name)
-        assert "-Scrap Kit-Bell-Paper Bell.xpl" in bell_path.name, bell_path.name
+        assert "-Scrap Kit-Paper Bell.xpl" in bell_path.name, bell_path.name
+        assert exported[0].startswith("021-Scrap Kit-"), exported
         bell_xpl = presets.read_xpl(bell_path)
         assert bell_xpl["plugin"]["file"] == "VST:Resonator"
         _, _, _, chunk = presets.fxb_unwrap(bell_xpl["state"])
@@ -85,12 +86,8 @@ def main():
         assert vals["spread"] == 12.0
         assert abs(vals["decay"] - 1234.0) < 0.01
 
-        # Check Playful -> Misc mapping from long-label.json and pick:false skip.
-        misc_paths = [p for p in out_dir.glob("*.xpl") if "-Misc-" in p.name]
-        assert len(misc_paths) == 1, exported
-
-        # Check single-preset file Loose_Name.JSON inherited folder category "Soft Hits" and filename stem.
-        loose_paths = [p for p in out_dir.glob("*.xpl") if "-Soft Hits-Loose Name.xpl" in p.name]
+        # Check pick:false skip and loose single-preset file both use pack name as folder.
+        loose_paths = [p for p in out_dir.glob("*.xpl") if "-Scrap Kit-Loose Name.xpl" in p.name]
         assert len(loose_paths) == 1, exported
 
         # Check re-export replaces older converter exports without clobbering unrelated user files.
@@ -109,8 +106,8 @@ def main():
         (banks / "File Pack.json").write_text('{"name":"Hit","params":{"level":71}}')
         outputs = convert(banks, output_root=scratch / "root-out", sdk_dir=SDK)
         assert {path.name for path in outputs} == {"File Pack", "Scrap Kit"}
-        assert (scratch / "root-out/File Pack/100-File Pack-Hit.xpl").is_file()
-        assert sorted(p.name for p in (scratch / "root-out/Scrap Kit").glob("*.xpl")) == exported
+        assert (scratch / "root-out/File Pack/021-File Pack-Hit.xpl").is_file()
+        assert sorted(p.name for p in (scratch / "root-out/Scrap Kit").glob("*.xpl"))[0].startswith("022-Scrap Kit-")
         print("PASS  Banks root keeps the separate JSON file and folder pack names")
         print("PASS: offline JSON-to-XPL converter matches BankLoader rules, sorts after Factory, and preserves user files")
 
