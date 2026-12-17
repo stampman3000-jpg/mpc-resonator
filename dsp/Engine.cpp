@@ -100,6 +100,8 @@ void Engine::prepare(double sampleRate)
                                    ? std::clamp(sampleRate, 8000.0, 192000.0)
                                    : 48000.0);
     smooth_ = 1.0f - loss(.005f, rate_);
+    powerRate_ = 1.0f - loss(.4f, rate_);
+    makeupRate_ = 1.0f - loss(.1f, rate_);
     hpRate_ = 1.0f - std::exp(-tau * 28.0f / rate_);
     fadeLoss_ = loss(.0015f, rate_);
     bowRelease_ = 1.0f - loss(.055f, rate_);
@@ -122,6 +124,9 @@ void Engine::reset()
     mix_ = unit(params_[Mix]);
     level_ = unit(params_[Level]);
     drive_ = unit(params_[Drive]);
+    dryPower_ = mixPower_ = 0.0f;
+    makeupTarget_ = makeupGain_ = 1.0f;
+    makeupFrames_ = 0;
     if (insert_)
         tuneInsert();
 }
@@ -518,11 +523,43 @@ Engine::Stereo Engine::finish(Stereo wet, Stereo dry)
 {
     filter_.left += toneRate_ * (wet.left - filter_.left);
     filter_.right += toneRate_ * (wet.right - filter_.right);
-    const float gain = (insert_ ? 1.0f : .62f) * level_ * (1.0f + 4.0f * drive_ * drive_);
-    wet = {clip(filter_.left * gain), clip(filter_.right * gain)};
+    const float driveGain = 1.0f + 4.0f * drive_ * drive_;
     if (insert_)
-        return {lerp(dry.left, wet.left, mix_), lerp(dry.right, wet.right, mix_)};
-    return wet;
+        return mixInsert(dry, driveGain);
+    const float gain = .62f * level_ * driveGain;
+    return {clip(filter_.left * gain), clip(filter_.right * gain)};
+}
+
+Engine::Stereo Engine::mixInsert(Stereo dry, float driveGain)
+{
+    // Measure the mixed signal at the factory Level so Level still trims the wet path.
+    // Measuring after the mix also covers cancellation between the dry and resonant paths.
+    const auto blend = [&](float gain) -> Stereo {
+        return {lerp(dry.left, clip(filter_.left * gain), mix_),
+                lerp(dry.right, clip(filter_.right * gain), mix_)};
+    };
+    const float nominalLevel = unit(parameterInfo[Level].initial);
+    const Stereo nominal = blend(nominalLevel * driveGain);
+    const auto power = [](Stereo s) { return .5f * (s.left * s.left + s.right * s.right); };
+    dryPower_ += powerRate_ * (power(dry) - dryPower_);
+    mixPower_ += powerRate_ * (power(nominal) - mixPower_);
+    if (makeupFrames_ == 0) {
+        // A power floor fades the correction out near silence. The boost tops out at +16 dB.
+        constexpr float floor = 1.0e-6f;
+        makeupTarget_ = std::clamp(std::sqrt((dryPower_ + floor) / (mixPower_ + floor)), .25f, 6.31f);
+        makeupFrames_ = 32;
+    }
+    --makeupFrames_;
+    makeupGain_ += makeupRate_ * (makeupTarget_ - makeupGain_);
+    if (mix_ == 0.0f)
+        return dry;
+
+    const Stereo mixed = level_ == nominalLevel ? nominal : blend(level_ * driveGain);
+    const float gain = lerp(1.0f, makeupGain_, std::min(mix_ * 8.0f, 1.0f));
+    const float peak = std::max(std::fabs(mixed.left), std::fabs(mixed.right));
+    // Preserve the stereo image and keep added gain within the available headroom.
+    const float limited = gain * peak > 1.0f ? std::min(gain, 1.0f / std::min(peak, 1.0f)) : gain;
+    return {mixed.left * limited, mixed.right * limited};
 }
 
 void Engine::render(float* outLeft, float* outRight, int frames, const float* inLeft, const float* inRight)

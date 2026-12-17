@@ -95,6 +95,13 @@ private:
     float level_ = 0.0f;
     float drive_ = 0.0f;
     Stereo filter_, inputLow_;
+    float powerRate_ = 0.0f;
+    float makeupRate_ = 0.0f;
+    float dryPower_ = 0.0f;
+    float mixPower_ = 0.0f;
+    float makeupTarget_ = 1.0f;
+    float makeupGain_ = 1.0f;
+    int makeupFrames_ = 0;
 
     void updateSettings();
     void configureBank(Bank& bank, int note, float pan);
@@ -108,6 +115,7 @@ private:
     Stereo processBank(Bank& bank, float force) const;
     Stereo processVoice(Voice& voice) const;
     Stereo processInsert(Stereo dry);
+    Stereo mixInsert(Stereo dry, float driveGain);
     Stereo finish(Stereo wet, Stereo dry);
 };
 

@@ -42,9 +42,10 @@ plugin: sdk-check $(SYNTH) $(INSERT)
 test-abi: plugin $(BUILD)/test_plugin
 	$(BUILD)/test_plugin $(SYNTH) $(INSERT)
 
-test-plugin: test-abi $(BUILD)/host_sim
+test-plugin: test-abi $(BUILD)/host_sim $(BUILD)/insert_levels
 	$(BUILD)/host_sim $(SYNTH) test --notes 48,55,60 --block 256 --playing
 	$(BUILD)/host_sim $(INSERT) test --block 256 --playing
+	$(BUILD)/insert_levels $(INSERT) $(if $(FX_LEGACY),"$(FX_LEGACY)")
 
 sdk-check:
 	@test -f "$(MPC_SDK)/framework/mpc_plugin.h" || { \
@@ -81,6 +82,10 @@ $(BUILD)/test_plugin: tests/test_plugin.cpp dsp/Parameters.h | sdk-check
 	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -isystem "$(MPC_SDK)/framework" $(LDFLAGS) $< -ldl -o $@
 
+$(BUILD)/insert_levels: tests/insert_levels.cpp | sdk-check
+	@mkdir -p $(@D)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -isystem "$(MPC_SDK)/framework" $(LDFLAGS) $< -ldl -o $@
+
 $(BUILD)/host_sim: $(MPC_SDK)/tools/host-sim/host_sim.cpp | sdk-check
 	@mkdir -p $(@D)
 	$(CXX) -std=c++17 -O2 $(ARCH_FLAGS) $< -ldl -pthread -o $@
@@ -88,4 +93,5 @@ $(BUILD)/host_sim: $(MPC_SDK)/tools/host-sim/host_sim.cpp | sdk-check
 -include $(ENGINE:.o=.d)
 -include $(BUILD)/plugin/Plugin.d $(BUILD)/plugin/Insert.d
 -include $(BUILD)/tests/test_engine.d $(BUILD)/tests/bench_engine.d $(BUILD)/tests/test_plugin.d
+-include $(BUILD)/insert_levels.d
 -include $(BUILD)/tools/render_presets.d
