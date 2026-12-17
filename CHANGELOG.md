@@ -2,7 +2,7 @@
 
 ## 1.2.0 (unreleased)
 
-- Test startup and all 20 Factory XPLs against the 1.1.1 rendered levels, and verify that edited 1.1.1 project chunks recall the same audio.
+- Raise instrument output by 3 dB and round the loudest peaks with a stereo-linked soft limiter at −1 dBFS. Verify the level change against 1.1.1 and check that edited 1.1.1 project chunks still recall their exact settings.
 - Port Resonator to Akai MPC Plugin Builder SDK 1.2 (`"sdk-version": "1.2"`), building standalone ARMv7 (`file32`), AArch64 (`file64`), and unsigned desktop `macOS-arm64` / `macOS-intel64` libraries in one complete plugin folder.
 - Add desktop `GUI-Popout.json` (grouped with Local tabs in a single root) and `GUI-ProgramEdit.json` layouts via `tools/desktop.py`.
 - Add the round 64 × 64 `trackedit.png` Track Edit icon alongside the 270 × 110 `soundsmode.png` Sounds tile in `Plugin Skins/browser_images/`.

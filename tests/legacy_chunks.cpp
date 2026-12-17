@@ -21,6 +21,9 @@ using resonator::instrumentPresets;
 constexpr int sampleRate = 48000;
 constexpr int blockSize = 240;
 constexpr double regressionDb = 1.0;
+constexpr double boostDb = 3.0;
+constexpr double kneeDb = -2.5;
+constexpr double ceilingDb = -1.0;
 
 void require(bool ok, const char* message)
 {
@@ -170,8 +173,49 @@ void compareLevels(const char* name, Levels current, Levels reference, double to
 {
     std::printf("%-20s %8.3f %8.3f %8.3f %8.3f\n", name,
                 reference.peak, reference.rms, current.peak, current.rms);
-    require(std::abs(current.peak - reference.peak) <= tolerance &&
-            std::abs(current.rms - reference.rms) <= tolerance, "rendered level drift");
+    require(current.peak <= ceilingDb + 0.001, "stereo peak stays within the limiter ceiling");
+    const double boostedPeak = reference.peak + boostDb;
+    if (boostedPeak <= kneeDb) {
+        require(std::abs(current.peak - boostedPeak) <= tolerance, "unlimited peak lifts by 3 dB");
+    } else {
+        require(current.peak >= kneeDb - 0.01 && current.peak <= boostedPeak + 0.01,
+                "loud peak falls between the knee and its uncompressed level");
+    }
+    // A short, hot patch can hit the ceiling on enough of its loudest samples
+    // to lose some RMS while still getting the full boost below the knee.
+    const double rmsTolerance = boostedPeak <= kneeDb ? tolerance : regressionDb;
+    require(std::abs(current.rms - reference.rms - boostDb) <= rmsTolerance, "rendered RMS lifts towards 3 dB");
+}
+
+void compareWaveforms(const Audio& reference, const Audio& current)
+{
+    const double gain = std::pow(10.0, boostDb / 20.0);
+    const double knee = std::pow(10.0, kneeDb / 20.0);
+    const std::size_t frames = reference.size() / 2;
+    double signal = 0, linearError = 0, totalError = 0;
+    std::size_t limited = 0;
+    for (std::size_t i = 0; i < frames; ++i) {
+        const double left = reference[i] * gain, right = reference[i + frames] * gain;
+        const double actualLeft = current[i], actualRight = current[i + frames];
+        const double leftError = left - actualLeft, rightError = right - actualRight;
+        const double error = leftError * leftError + rightError * rightError;
+        const double peak = std::max(std::abs(left), std::abs(right));
+        signal += left * left + right * right;
+        totalError += error;
+        if (peak <= knee) {
+            linearError += error;
+        } else {
+            ++limited;
+            require(std::abs(actualLeft * right - actualRight * left) < 0.0005,
+                    "limiter preserves the stereo balance");
+        }
+    }
+    // Toolchains can round the original DSP differently. Allow -70 dB of error below the knee.
+    require(linearError <= signal * 1e-7, "waveform below the knee is the original plus 3 dB");
+    std::printf("  limiter frames %.3f%%, difference %.2f dB relative to +3 dB render\n",
+                100.0 * limited / frames, 10 * std::log10(totalError / signal));
+    require(limited <= frames / 20 && totalError <= signal * 0.04,
+            "factory limiter only affects brief peaks");
 }
 
 void compareLegacyState(Entry current, AEffect* old, int program, int note)
@@ -187,15 +231,7 @@ void compareLegacyState(Entry current, AEffect* old, int program, int note)
     loadChunk(old, chunk);
     const auto reference = render(old, note);
     const auto recall = render(restored.effect, note);
-    double signal = 0, difference = 0;
-    for (std::size_t i = 0; i < reference.size(); ++i) {
-        const double sample = reference[i];
-        const double error = sample - recall[i];
-        signal += sample * sample;
-        difference += error * error;
-    }
-    // The released and current ARM toolchains round some DSP operations differently.
-    require(difference <= signal * 1e-7, "1.1.1 recall difference is at least 70 dB below the signal");
+    compareWaveforms(reference, recall);
 }
 
 } // namespace
@@ -228,13 +264,16 @@ int main(int argc, char** argv)
         loadChunk(now.effect, chunk);
         selectProgram(now.effect, i);
         const auto& preset = instrumentPresets[i];
-        const auto actual = measure(render(now.effect, preset.auditionNote));
+        const auto audio = render(now.effect, preset.auditionNote);
+        const auto actual = measure(audio);
         if (legacy) {
             Instance old(legacy);
             require(old.effect->numPrograms == count, "1.1.1 factory program count");
             selectProgram(old.effect, i);
             require(saveChunk(old.effect) == saveChunk(now.effect), "XPL matches the 1.1.1 factory program state");
-            compareLevels(preset.name, actual, measure(render(old.effect, preset.auditionNote)), 0.5);
+            const auto reference = render(old.effect, preset.auditionNote);
+            compareLevels(preset.name, actual, measure(reference), 0.5);
+            compareWaveforms(reference, audio);
             compareLegacyState(current, old.effect, i, preset.auditionNote);
         } else {
             compareLevels(preset.name, actual, factoryReference[i], regressionDb);

@@ -467,7 +467,22 @@ Engine::Stereo Engine::finish(Stereo sample)
     filter_.left += toneRate_ * (sample.left - filter_.left);
     filter_.right += toneRate_ * (sample.right - filter_.right);
     const float gain = .62f * level_ * (1.0f + 4.0f * drive_ * drive_);
-    return {clip(filter_.left * gain), clip(filter_.right * gain)};
+    // Apply makeup after the existing Drive curve. Link both channels so the
+    // soft ceiling keeps the stereo balance and leaves quieter samples linear.
+    constexpr float makeup = 1.4125375f; // +3 dB
+    constexpr float knee = 0.7498942f; // -2.5 dBFS
+    constexpr float ceiling = 0.8912509f; // -1 dBFS
+    Stereo output {clip(filter_.left * gain) * makeup, clip(filter_.right * gain) * makeup};
+    const float peak = std::max(std::fabs(output.left), std::fabs(output.right));
+    if (peak > knee) {
+        constexpr float width = ceiling - knee;
+        const float excess = (peak - knee) / width;
+        const float limited = ceiling - width / (1.0f + excess + excess * excess);
+        const float scale = limited / peak;
+        output.left *= scale;
+        output.right *= scale;
+    }
+    return output;
 }
 
 void Engine::render(float* outLeft, float* outRight, int frames)

@@ -55,7 +55,7 @@ void stableAtExtremes()
                     for (int note : {0, 24, 36, 54, 66, 90, 110, 127})
                         synth.noteOn(0, note, 127);
                     synth.render(left.data(), right.data(), frames);
-                    require(peak(left) <= 1.00001f && peak(right) <= 1.00001f, "bounded maxed instrument");
+                    require(peak(left) <= .891251f && peak(right) <= .891251f, "-1 dBFS ceiling at maximum settings");
                     params[Size] = -12.0f;
                     params[Position] = 0.0f;
                     params[Decay] = 45.0f;
@@ -63,7 +63,7 @@ void stableAtExtremes()
                     params[Hardness] = 0.0f;
                     synth.setParameters(params);
                     synth.render(left.data(), right.data(), frames);
-                    require(peak(left) <= 1.00001f, "bounded changes on running voices");
+                    require(peak(left) <= .891251f && peak(right) <= .891251f, "-1 dBFS ceiling during changes");
                 }
             }
         }
