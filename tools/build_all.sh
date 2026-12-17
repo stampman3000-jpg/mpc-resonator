@@ -100,6 +100,7 @@ python3 "$sdk/tools/validate.py" "$project" --strict
 python3 "$sdk/tools/presets.py" check "$project"
 python3 "$sdk/tools/preview_ui.py" "$project" --out docs/previews/Resonator
 MPC_SDK="$sdk" python3 tests/test_xpl.py
+MPC_SDK="$sdk" python3 tests/test_bank_to_xpl.py
 
 # 7. Docker ARMv7 and AArch64 engine + VST2 ABI + host_sim verification & benchmarks
 container linux/arm/v7 "$armv7_image" make -j "$jobs" BUILD=build/armv7 MPC_SDK=/sdk \

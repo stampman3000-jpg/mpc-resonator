@@ -36,18 +36,16 @@ Then choose **Tools > Rescan 'External' Plugins** or restart MPC Desktop.
 
 ## Expansion packs
 
-Resonator 1.2.0 uses MPC `.xpl` preset files in `Presets/` inside its plugin folder. The 20 factory patches are numbered `001-Factory-...` through `020-Factory-...` so Factory loads first.
+Resonator 1.2.0 uses MPC `.xpl` preset files in `Presets/` inside its plugin folder. It does not read `MPC Documents/Resonator Banks`. The 20 factory patches are numbered `001-Factory-...` through `020-Factory-...` so Factory loads first.
 
-Back up your legacy JSON first. Convert the banks root, one pack folder, or one JSON file into `.xpl` files numbered from `100`, after Factory.
+An expansion pack is more `.xpl` files in that same folder. The MPC sorts the whole filename and shows the middle field as the folder, so number the pack from `101` (`101-My Bank-Warm Bass.xpl`). Copy the files into `Presets/` beside Factory. A catalogue upgrade replaces `NNN-Factory-` files and leaves every other `.xpl` in place.
 
 ```sh
 export MPC_SDK=/path/to/mpc-plugin-builder-sdk-1.2
-python3 tools/xpl.py convert "/path/to/MPC Documents/Resonator Banks" --out dist
-python3 tools/xpl.py convert "/path/to/MPC Documents/Resonator Banks/My Pack" --out dist
-python3 tools/xpl.py convert "/path/to/My Pack.json" --out dist
+python3 tools/bank_to_xpl "My Bank.json" dist/my-pack --prefix 101 --pack "My Bank"
 ```
 
-The converter reproduces the old loader's defaults, clamping, choice rounding, shared `base`, category rules, and `candidates`/`presets` selection rules. A root named `Resonator Banks` or `banks` is detected automatically. Use `--banks-root` for a custom root. Each pack keeps its own name. Copy the exported `.xpl` files from each pack directory under `dist/` into Resonator's `Presets/` folder alongside Factory.
+`tools/xpl.py convert` still converts a banks root, one pack folder, or one JSON file, and can keep a category in the filename. It reproduces the old loader's defaults, clamping, choice rounding, shared `base`, and `candidates`/`presets` selection rules.
 
 Resonator keeps its 500 ms post-chunk program guard so saved state and Sounds browser loads are preserved if the host sends a follow-up `effSetProgram`.
 

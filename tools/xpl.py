@@ -312,7 +312,12 @@ def convert(source_path, output_root=ROOT / "dist", sdk_dir=None, folder_name=No
     return export_pack(raw_presets, folder_name or default_folder, output_root, first_number, project, sdk)
 
 
-def export_pack(raw_presets, folder_name, output_root, first_number, project, sdk):
+def _close(got, expected):
+    got, expected = float(got), float(expected)
+    return abs(got - expected) <= 1e-3 * max(1.0, abs(got), abs(expected))
+
+
+def export_pack(raw_presets, folder_name, output_root, first_number, project, sdk, flat=False):
     folder = clean_label(folder_name)
     if not folder or folder.lower() == "factory":
         raise ValueError("Use a pack name other than 'Factory' containing valid filename characters")
@@ -323,11 +328,11 @@ def export_pack(raw_presets, folder_name, output_root, first_number, project, sd
             name = "Preset"
         cat = clean_label(item.get("category", ""))
         entry = {"name": name, "values": format_preset_values(item["values"])}
-        if cat and cat.lower() not in ("user", folder.lower()):
+        if flat or not cat or cat.lower() in ("user", folder.lower()):
+            entry["folder"] = folder
+        else:
             entry["group"] = folder
             entry["folder"] = cat
-        else:
-            entry["folder"] = folder
         entries.append(entry)
 
     check_unique_entries(entries)
@@ -337,11 +342,14 @@ def export_pack(raw_presets, folder_name, output_root, first_number, project, sd
     start = first_number
     while start + len(entries) - 1 >= start * 10:
         start *= 10
+    if flat and (start < 100 or start + len(entries) - 1 > 99999):
+        raise ValueError("prefix must be at least 100 and leave room for the whole bank")
     entries[0]["number"] = start
 
-    output = Path(output_root) / folder
-    if output.is_symlink():
-        raise ValueError(f"Output must be a directory, not a symlink: {output}")
+    output = Path(output_root) if flat else Path(output_root) / folder
+    if output.is_symlink() or (flat and output.exists()):
+        raise ValueError(f"choose a new export directory: {output}" if flat else
+                         f"Output must be a directory, not a symlink: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
@@ -350,7 +358,20 @@ def export_pack(raw_presets, folder_name, output_root, first_number, project, sd
         (stage / "build").symlink_to(project / "build")
         (stage / "presets").mkdir()
         (stage / "presets/presets.json").write_text(json.dumps({"presets": entries}, indent=2) + "\n", encoding="utf-8")
+        manifest = sdk.load_manifest(str(project))
+        desc = sdk.describe(str(project), manifest)
+        resolved = sdk.resolve(json.loads((stage / "presets/presets.json").read_text()), desc, sdk.Report())
         sdk.build(str(stage), str(stage))
+        if flat:
+            ids = [p["id"] for p in desc["params"]]
+            for entry in resolved:
+                path = stage / "Presets" / (entry["stem"] + ".xpl")
+                values, _ = sdk.parse_chunk(sdk.fxb_unwrap(sdk.read_xpl(path)["state"])[3])
+                if list(values) != ids:
+                    raise ValueError(f"{path.name} does not store Resonator's parameter list")
+                for pid, exp in zip(ids, entry["values"]):
+                    if not _close(values[pid], exp):
+                        raise ValueError(f"{path.name} {pid}: file has {values[pid]}, loader has {exp}")
         files = {preset.name: preset for preset in (stage / "Presets").glob("*.xpl")}
         old = previous_exports(output, folder, sdk.load_manifest(str(project)), sdk)
         for name in files.keys() - old:

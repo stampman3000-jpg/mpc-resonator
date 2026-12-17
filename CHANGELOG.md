@@ -10,6 +10,7 @@
 - Clean up touch skins for SDK 1.2 readability (22 px+ labels, 48 × 48+ controls, plain `TUI.json` and `Q-Links.json`, matching strip frames).
 - Restore the 8by1 Q-Link variant, keep pack names when converting a legacy banks root, and include the Mac bundles in both Open MPC installer archives.
 - Replace built-in `addProgram` registration and runtime JSON bank scanning with a Factory `.xpl` bank (`001-Factory-Glass Bloom.xpl` to `020-Factory-Tension Cloud.xpl`) and an offline JSON-to-`.xpl` converter (`tools/xpl.py`) that numbers converted packs from `100` after Factory. Preserves the Glass Bloom startup sound, 1.0.0 parameter/chunk compatibility, and the 500 ms post-chunk guard.
+- `tools/bank_to_xpl` writes one JSON bank as `NNN-Pack-Preset.xpl` files in `Presets/`, numbered after Factory. `MPC Documents/Resonator Banks` is not read. A catalogue upgrade replaces Factory `.xpl` files and keeps other presets in that folder.
 
 ## 1.1.1
 
