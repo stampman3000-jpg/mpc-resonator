@@ -4,6 +4,8 @@ The original DSP and factory programs live in `dsp/`. `plugin/Plugin.cpp` adapts
 
 Do not register built-in `addProgram` entries alongside the `.xpl` bank, and do not scan JSON banks at runtime. Convert legacy JSON banks offline with `tools/xpl.py convert`, numbered from `100` so Factory (`001`–`020`) sorts first. Keep paid bank data in the separate preset-pack repository and use made-up fixtures in `tests/fixtures/`. Preserve the Sounds browser's 500 ms post-chunk program guard.
 
+The separate insert lives in `plugin/ResonatorFX`. Keep its `RsnF` UID, the original 17 parameter IDs and host index order, and its four built-in programs. Its gain matching belongs in the insert DSP. Use `make test-fx` for the VST checks and `bash tools/build_fx.sh` for separate ARM catalogue archives and folder-only add-in ZIPs.
+
 ## Build and test
 
 Set `MPC_SDK` to the Akai MPC Plugin Builder SDK 1.2 checkout (`0e1866d2bb7d7527b4a1bde532aa754516bd0544`). Set `OPEN_MPC` or `FONT_DIR` for the Titillium Web fonts if the sibling Open MPC checkout is elsewhere. Use `make test` for the standalone engine, `make test-plugin` for the VST2 entry point and SDK host sim, `make renders` for local factory auditions, and `python3 tests/test_xpl.py` for Factory XPL, host_sim render, legacy chunk, and offline converter checks. Generate graphite with `make ui`, Toybox with `make toybox`, or Painted Lid with `make painted-lid`. [Build flags and prerequisites](README.md#local-build)

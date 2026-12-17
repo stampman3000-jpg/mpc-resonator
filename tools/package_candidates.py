@@ -18,6 +18,7 @@ from catalog_desktop import include_desktop
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "plugin/Resonator"
+FX_PROJECT = ROOT / "plugin/ResonatorFX"
 ARCHES = {"armv7": ("file32", "pluginList-arm"), "aarch64": ("file64", "pluginList-arm-64bit")}
 DESKTOP_KEYS = {"macOS-arm64", "macOS-intel64", "windows-intel64", "windows-arm64"}
 TILE = "Plugin Skins/browser_images/soundsmode.png"
@@ -32,6 +33,35 @@ def check_png_size(path, expected_size):
     if (len(header) != 24 or header[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
             or struct.unpack(">II", header[16:]) != expected_size):
         raise ValueError(f"Expected a {expected_size[0]} x {expected_size[1]} PNG at {path}")
+
+
+def copy_licenses(sdk, folder):
+    for name in ("LICENSE", "NOTICE.md"):
+        shutil.copy2(ROOT / name, folder / name)
+    (folder / "licenses").mkdir()
+    shutil.copy2(sdk / "LICENSE", folder / "licenses" / "Akai-MIT.txt")
+
+
+def stage_fx(sdk, directory):
+    config = json.loads((FX_PROJECT / "plugin.json").read_text())
+    if config["uid"] != "RsnF" or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", config["version"]):
+        raise ValueError("Expected a numeric X.Y.Z version and the original RsnF UID")
+    name = f"{config['manufacturer']} - VST - {config['name']}"
+    folder = directory / name
+    shutil.copytree(FX_PROJECT / "build" / name, folder, ignore=shutil.ignore_patterns(".DS_Store"))
+    copy_licenses(sdk, folder)
+    check_png_size(folder / TILE, (270, 110))
+    check_png_size(folder / ICON, (64, 64))
+    result = subprocess.run([sys.executable, str(sdk / "tools/validate.py"), str(folder),
+                             "--params", str(FX_PROJECT / "build/params.json")],
+                            check=True, text=True, stdout=subprocess.PIPE)
+    print(result.stdout, end="", flush=True)
+    # The insert keeps its December control sizes and carries art for catalogue packaging.
+    allowed = ("WARN   TUI.json: 16 labels with text smaller than 22 px (19)",
+               "WARN   Plugin Skins/browser_images: the MPC shows these images for instruments only")
+    if any(line.startswith("WARN") and not line.startswith(allowed) for line in result.stdout.splitlines()):
+        raise ValueError("Resonator FX SDK validation reported unexpected warnings")
+    return folder, config
 
 
 def stage(sdk, directory, skin_dir):
@@ -67,10 +97,7 @@ def stage(sdk, directory, skin_dir):
     if len(xpls) != FACTORY_COUNT or any("-Factory-" not in p.name for p in xpls):
         raise ValueError(f"Expected {FACTORY_COUNT} Factory XPL presets in {folder / 'Presets'}")
 
-    for name in ("LICENSE", "NOTICE.md"):
-        shutil.copy2(ROOT / name, folder / name)
-    (folder / "licenses").mkdir()
-    shutil.copy2(sdk / "LICENSE", folder / "licenses" / "Akai-MIT.txt")
+    copy_licenses(sdk, folder)
 
     version = ET.Element("plugincontent", version="1.0")
     ET.SubElement(version, "version").text = config["version"] + ".0"
@@ -152,13 +179,14 @@ actual absolute drive path. Preserve existing entries and settings.
     print(zip_path.relative_to(ROOT), flush=True)
 
 
-def catalogue_archives(folder, config, open_mpc, include_mac):
+def catalogue_archives(folder, config, open_mpc, include_mac, plugin_id):
     tools = open_mpc / "tools"
     version = config["version"]
-    stem = f"{config['name']}-{version}"
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", config["name"]).strip("-")
+    stem = f"{slug}-{version}"
     release = folder.parent / "catalogue"
     subprocess.run([sys.executable, "-B", str(tools / "sdk_release.py"), str(folder),
-                    "--version", version, "--id", "resonator", "--repo", SOURCE_REPO,
+                    "--version", version, "--id", plugin_id, "--repo", SOURCE_REPO,
                     "--license", "MIT", "-o", str(release)], check=True)
     archives = {arch: release / f"{stem}-mpc-{arch}.zip" for arch in ARCHES}
     if include_mac:
@@ -170,19 +198,19 @@ def catalogue_archives(folder, config, open_mpc, include_mac):
             include_desktop(archive, sdk_bundle, built)
     for archive in archives.values():
         subprocess.run([sys.executable, "-B", str(tools / "catalog_check.py"), str(archive),
-                        "--catalog", "--require-portable", "--expect-id", "resonator",
+                        "--catalog", "--require-portable", "--expect-id", plugin_id,
                         "--expect-repo", SOURCE_REPO], check=True)
     return archives
 
 
-def package_deploy(folder, config, archives):
+def package_deploy(folder, config, archives, factory_count):
     """Write the plugin payload at the ZIP root for folder-only installs."""
-    stem = f"{config['name']}-{config['version']}"
     deploy = folder.parent / "deploy"
     deploy.mkdir()
     paths = []
     for arch, (key, _) in ARCHES.items():
         source_zip = archives[arch]
+        stem = source_zip.name.removesuffix(f"-mpc-{arch}.zip")
         generation = "Gen1" if key == "file32" else "Gen2"
         filename = f"{stem}-{generation}.zip"
         other_key = "file64" if key == "file32" else "file32"
@@ -208,8 +236,8 @@ def package_deploy(folder, config, archives):
                    "banks" in (part.lower() for part in path.parts) for path in files):
                 raise ValueError(f"Unexpected installer or bank file in {filename}")
             xpls = [path for path in files if path.suffix.lower() == ".xpl"]
-            if len(xpls) != FACTORY_COUNT or any("-Factory-" not in p.name for p in xpls):
-                raise ValueError(f"Expected exactly {FACTORY_COUNT} Factory XPLs in {filename}")
+            if len(xpls) != factory_count or any("-Factory-" not in p.name for p in xpls):
+                raise ValueError(f"Expected exactly {factory_count} Factory XPLs in {filename}")
             if [path.as_posix() for path in files if path.suffix == ".so"] != [f"{folder.name}/{config[key]}"]:
                 raise ValueError(f"Wrong binary in {filename}")
             if f"{folder.name}/{TILE}" not in archive.namelist() or f"{folder.name}/{ICON}" not in archive.namelist():
@@ -235,16 +263,22 @@ def main():
     mode.add_argument("--deploy", action="store_true", help="write validated folder-only MPC test ZIPs")
     mode.add_argument("--release", action="store_true", help="write validated Open MPC installer ZIPs")
     parser.add_argument("--open-mpc", type=Path, default=ROOT.parent / "open-mpc")
+    parser.add_argument("--fx", action="store_true", help="package the SDK Resonator FX insert")
     args = parser.parse_args()
+    if args.fx and not (args.release or args.deploy):
+        parser.error("--fx requires --release or --deploy")
     sdk = args.sdk.resolve()
     skin_dir = ROOT / "build" / ("skins" if args.skin == "graphite" else f"skins-{args.skin}")
     out = ROOT / "dist"
     out.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="candidate-", dir=ROOT / "build") as temporary:
-        folder, config = stage(sdk, Path(temporary), skin_dir)
+        folder, config = stage_fx(sdk, Path(temporary)) if args.fx else stage(sdk, Path(temporary), skin_dir)
         if args.deploy or args.release:
-            archives = catalogue_archives(folder, config, args.open_mpc.resolve(), include_mac=args.release)
-            move_archives(package_deploy(folder, config, archives) if args.deploy else archives.values(), out)
+            archives = catalogue_archives(folder, config, args.open_mpc.resolve(),
+                                          include_mac=args.release and not args.fx,
+                                          plugin_id="resonator-fx" if args.fx else "resonator")
+            deploy = package_deploy(folder, config, archives, 0 if args.fx else FACTORY_COUNT) if args.deploy else ()
+            move_archives(deploy if args.deploy else archives.values(), out)
         else:
             for arch in ARCHES:
                 package(folder, config, arch, out, args.skin)

@@ -23,6 +23,13 @@ BENCH = (
     ("Material", "Position", "FM Amount", "Inharm"),
     ("Size", "Drive", "Tone", "Level"),
 )
+INSERT = (
+    ("Body", "Head", "Decay", "Damping"),
+    ("FX Tuning", "Root Note", "Position", "Size"),
+    ("FM Ratio", "FM Amount", "Inharm", "Mix"),
+    ("Spread", "Tone", "Drive", "Level"),
+)
+INSERT_BENCH = (INSERT[0], ("Material", "Root Note", "Position", "Size"), INSERT[2], INSERT[3])
 GROUPS = ("SHAPES", "STRIKE", "FM", "OUTPUT")
 FRAMES = 49
 SKIN_DRAFTS = {"toybox": "D", "painted-lid": "F"}
@@ -62,7 +69,7 @@ def controls(draft, rows):
             for r, row in enumerate(rows) for c, name in enumerate(row) if name != "Body"]
 
 
-def plate(draft, title, rows, groups):
+def plate(draft, title, rows, groups, insert=False):
     p = case(draft, title)
     _, _, _, felt, _ = COLORS[draft]
     if draft == "D":
@@ -100,14 +107,17 @@ def plate(draft, title, rows, groups):
             tape(p, caption, x + w / 2, y + 11, ticket_width, 22, 12 if name == "Head" else 14,
                  (-3, 1, 2, 0, -1)[i % 5], paper="#e4dcc4")
             well, edge = "#152720", "#526552"
-        p.rect((x + w / 2 - 48, y + h - 29, x + w / 2 + 48, y + h - 3), well, edge, radius=4)
+        half_width, top, bottom = (43, 30, 7) if insert else (48, 29, 3)
+        p.rect((x + w / 2 - half_width, y + h - top, x + w / 2 + half_width, y + h - bottom),
+               well, edge, radius=4)
     return p
 
 
-def control_art(name, w, h):
+def control_art(name, w, h, insert=False):
     width, height = FADER_SIZE if name in FADERS else KNOB_SIZE
-    y = 26 if name in FADERS else 20
-    return ((w - width) // 2, min(y, h - 28 - height), width, height)
+    fader_y, knob_y, label_height = (32, 24, 24) if insert else (26, 20, 28)
+    y = fader_y if name in FADERS else knob_y
+    return ((w - width) // 2, min(y, h - label_height - height), width, height)
 
 
 def preview(draft, rows, parameters):
@@ -142,18 +152,19 @@ def body_control(ui, draft, choices, body):
     return ui.component_definition(ui.control_actions("menu overlay"), children, "00000000")
 
 
-def parameter_control(ui, draft, parameter, w, h):
+def parameter_control(ui, draft, parameter, w, h, insert):
     name = parameter["name"]
     choice = bool(parameter["choices"])
     overlay = "menu overlay" if choice else "size overlay" if name == "Size" else "knob overlay"
     film = ui.knob_filmstrip_data("fader.png" if name in FADERS else "dial.png", FRAMES,
                                 "Horizontal" if name in FADERS else "Vertical")
     accent = argb(COLORS[draft][-1])
-    value = ui.label_data("Value", accent, 22, "horizontallyCentred verticallyCentred")
+    text_size, value_top, value_height = (19, 30, 22) if insert else (22, 28, 26)
+    value = ui.label_data("Value", accent, text_size, "horizontallyCentred verticallyCentred")
     children = [
         ui.entry("focus", "Focus", ui.focus_data(accent), bounds(0, 0, w, h), "No", "Show", "WhenFocussed"),
-        ui.entry("handle", "Knob", film, bounds(*control_art(name, w, h)), "No", "Show", "Always"),
-        ui.entry("value", "Label", value, bounds(0, h - 28, w, 26), "No", "Show", "Always"),
+        ui.entry("handle", "Knob", film, bounds(*control_art(name, w, h, insert)), "No", "Show", "Always"),
+        ui.entry("value", "Label", value, bounds(0, h - value_top, w, value_height), "No", "Show", "Always"),
     ]
     return ui.component_definition(ui.control_actions(overlay), children, "00000000")
 
@@ -169,10 +180,11 @@ def assets(directory, draft, choices):
 
 
 def skin(ui, directory, draft, title, pages, parameters, quick):
+    insert = title == "Resonator FX"
     obj = ui.obj
     choice = parameters["Body"]["choices"]
     assets(directory, draft, choice)
-    write_sounds_tile(directory)
+    write_sounds_tile(directory, title)
     body = body_bounds(draft)
     definitions = {
         "shape keys": body_control(ui, draft, choice, body),
@@ -184,13 +196,13 @@ def skin(ui, directory, draft, title, pages, parameters, quick):
     tabs = []
     for index, (tab, rows, groups) in enumerate(pages):
         background = tab.lower() + ".png"
-        plate(draft, title, rows, groups).result().save(directory / background, optimize=True)
+        plate(draft, title, rows, groups, insert).result().save(directory / background, optimize=True)
         entries = [ui.entry("Body", "shape keys", marker, bounds(*body), "Yes", "Hide", "Always",
                             remap=[("Data", handle(parameters["Body"]))])]
         for name, x, y, w, h in controls(draft, rows):
             parameter = parameters[name]
             definition = f"woodwork {parameter['index']} {w}"
-            definitions.setdefault(definition, parameter_control(ui, draft, parameter, w, h))
+            definitions.setdefault(definition, parameter_control(ui, draft, parameter, w, h, insert))
             entries.append(ui.entry(name, definition, marker, bounds(x, y, w, h), "Yes", "Hide", "Always",
                                     remap=[("Data", handle(parameter))]))
         deck = ui.component_definition([], entries, "ff171a18", bg_image=background)
@@ -211,19 +223,27 @@ def skin(ui, directory, draft, title, pages, parameters, quick):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sdk", type=Path, required=True)
-    parser.add_argument("--instrument", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--instrument", type=Path)
+    source.add_argument("--insert", type=Path)
     parser.add_argument("--skin", choices=SKIN_DRAFTS, default="toybox")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     sys.path.insert(0, str(args.sdk.resolve() / "tools"))
     import gen_ui as ui
 
-    instrument = read_params(args.instrument)
     draft = SKIN_DRAFTS[args.skin]
+    tab = "TOYBOX" if draft == "D" else "LID"
+    if args.insert:
+        target = args.out or ROOT / "build" / f"skins-{args.skin}" / "ResonatorFX"
+        skin(ui, target, draft, "Resonator FX", ((tab, INSERT, ("SHAPES", "TUNING", "FM / MIX", "OUTPUT")),
+             ("BENCH", INSERT_BENCH, ("SHAPES", "MATERIAL", "FM / MIX", "OUTPUT"))), read_params(args.insert),
+             ("Mix", "Decay", "Position", "FM Amount", "Body", "Head", "Damping", "Root Note"))
+        return
+    instrument = read_params(args.instrument)
     for study in "DEF" if draft == "D" else draft:
         preview(study, PLAY, instrument)
     target = args.out if args.out else ROOT / "build" / f"skins-{args.skin}" / "Resonator"
-    tab = "TOYBOX" if draft == "D" else "LID"
     skin(ui, target, draft, "Resonator", ((tab, PLAY, GROUPS),
          ("BENCH", BENCH, ("SHAPES", "TOUCH", "MATERIAL", "OUTPUT"))), instrument,
          ("Decay", "Hardness", "Position", "FM Amount", "Body", "Head", "Exciter", "Damping"))

@@ -73,6 +73,12 @@ bash tools/build_all.sh --release
 
 `--deploy` writes folder-only Gen1 (`file32`) and Gen2 (`file64`) hardware zips to `dist/`. `--release` writes Open MPC installer archives validated with `catalog_check.py --catalog`. Hardware zips drop desktop library keys and bundles and carry only the matching ARM binary and the 20 Factory `.xpl` files. All packages use scripted UI version `0.1.0.0`.
 
+## Resonator FX
+
+Resonator FX is a separate stereo insert in this repository. Its four built-in programs use incoming audio to excite the same body models. The 1.2.0 effect matches the level of the wet/dry mix to the dry input with bounded, stereo-linked gain. Mix at 0% passes the dry signal through. Projects saved with the December 0.2.1 build keep their FX settings and use the new gain matching.
+
+Set `MPC_SDK` as above and run `bash tools/build_fx.sh` to build and check FX for both MPC generations. The script writes separate `Resonator-FX-1.2.0-mpc-*.zip` catalogue-format archives and folder-only `Resonator-FX-1.2.0-Gen1.zip` and `Resonator-FX-1.2.0-Gen2.zip` add-ins under `dist/`. It checks the four factory programs on both ARM architectures.
+
 ## Audition files
 
 Run `make renders` for the [factory WAVs and head comparison](docs/renders/README.md). Run `make ui` for the first three [panel drafts](docs/ui-drafts/README.md) or `make toybox` for the wooden studies. The [design](docs/DESIGN.md) covers the modelling choices. The [candidate report](docs/REPORT.md) covers the benchmark and checks.

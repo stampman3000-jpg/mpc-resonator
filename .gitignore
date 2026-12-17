@@ -2,6 +2,8 @@
 /build_tests/
 /dist/
 /plugin/Resonator/build/
+/plugin/ResonatorFX/build/
+/plugin/ResonatorFX/skins/
 /docs/previews/
 __pycache__/
 .DS_Store

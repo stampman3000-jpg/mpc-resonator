@@ -257,7 +257,7 @@ def paste(p, bitmap, x, y):
     p.image.alpha_composite(bitmap.resize(pixels(bitmap.size), Image.Resampling.LANCZOS), pixels((x, y)))
 
 
-def write_sounds_tile(skin):
+def write_sounds_tile(skin, title="Resonator"):
     """Use the Painted Lid wordmark and materials in the instrument browser."""
     grain, dark, light, blue, cream = COLORS["F"]
     p = Panel((270, 110), "#171a18")
@@ -268,7 +268,7 @@ def write_sounds_tile(skin):
         p.metal(case_bounds, light, dark, 9, seed=9)
     p.rect((5, 5, 264, 104), None, "#a7997f", radius=7)
     tray(p, (12, 12, 257, 94), blue)
-    lid_heading(p, "Resonator", 25, 48, 29, "lm")
+    lid_heading(p, title, 25, 48, 26 if title == "Resonator FX" else 29, "lm")
     p.text("PHYSICAL MODELLING", 27, 72, 10, cream, "Bold")
 
     p.rect((190, 27, 242, 80), "#263740", "#b89970", radius=6)
